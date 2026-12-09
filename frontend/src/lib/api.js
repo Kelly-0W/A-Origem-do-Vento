@@ -71,6 +71,15 @@ export const api = {
       pericia_id: periciaId,
       chave_idempotencia: chaveIdempotencia,
     }),
+  rolarPoder: ({ campanhaId, personagemId, poderId, componenteId, chaveIdempotencia }) =>
+    postAutenticado('rolagens_campanha', {
+      acao: 'rolar_poder',
+      campanha_id: campanhaId,
+      personagem_id: personagemId,
+      poder_id: poderId,
+      componente_id: componenteId,
+      chave_idempotencia: chaveIdempotencia,
+    }),
   excluirRolagem: ({ campanhaId, rolagemId }) =>
     postAutenticado('rolagens_campanha', {
       acao: 'excluir',

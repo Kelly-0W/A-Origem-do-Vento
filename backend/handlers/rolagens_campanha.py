@@ -1,7 +1,8 @@
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import parse_qs, urlparse
 import json
+import re
 import secrets
+import unicodedata
 
 from firebase_admin import auth, firestore
 
@@ -11,6 +12,185 @@ from backend.motor.persistencia import (
     buscar_personagem,
 )
 from backend.motor.catalogo import carregar_catalogo
+
+
+ATRIBUTOS = {
+    "for": ("for", "Força"),
+    "des": ("des", "Destreza"),
+    "con": ("con", "Constituição"),
+    "int": ("int", "Inteligência"),
+    "sab": ("sab", "Sabedoria"),
+    "car": ("car", "Carisma"),
+}
+
+
+def _normalizar(texto):
+    sem_acentos = unicodedata.normalize("NFD", str(texto or ""))
+    return "".join(caractere for caractere in sem_acentos if unicodedata.category(caractere) != "Mn").lower()
+
+
+def _aliases_bonus(catalogo):
+    aliases = {}
+    for atributo_id, (chave, nome) in ATRIBUTOS.items():
+        aliases[_normalizar(atributo_id)] = ("atributo", chave, nome)
+        aliases[_normalizar(nome)] = ("atributo", chave, nome)
+
+    for pericia_id, dados in (catalogo.get("pericias") or {}).items():
+        nome = dados.get("nome") or pericia_id
+        aliases[_normalizar(pericia_id)] = ("pericia", pericia_id, nome)
+        aliases[_normalizar(nome)] = ("pericia", pericia_id, nome)
+    return aliases
+
+
+def _padrao_formula(catalogo):
+    aliases = sorted(_aliases_bonus(catalogo), key=len, reverse=True)
+    alternativas = "|".join(re.escape(alias) for alias in aliases)
+    return re.compile(
+        rf"(?<![a-z0-9])(?P<formula>\+?\d+d\d+(?:\s*[+-]\s*(?:\d+|{alternativas}))?)(?![a-z0-9])",
+        re.IGNORECASE,
+    )
+
+
+def _parsear_formula(formula, catalogo):
+    aliases = _aliases_bonus(catalogo)
+    alternativas = "|".join(re.escape(alias) for alias in sorted(aliases, key=len, reverse=True))
+    correspondencia = re.fullmatch(
+        rf"\+?(\d+)d(\d+)(?:\s*([+-])\s*(\d+|{alternativas}))?",
+        _normalizar(formula).strip(),
+        re.IGNORECASE,
+    )
+    if not correspondencia:
+        return None
+
+    quantidade = int(correspondencia.group(1))
+    lados = int(correspondencia.group(2))
+    if quantidade < 1 or quantidade > 20 or lados < 2 or lados > 100:
+        return None
+
+    valor_fixo = 0
+    bonus_texto = correspondencia.group(4)
+    sinal = -1 if correspondencia.group(3) == "-" else 1
+    bonus_ref = None
+    if bonus_texto:
+        if bonus_texto.isdigit():
+            valor_fixo = sinal * int(bonus_texto)
+        else:
+            bonus_ref = aliases.get(_normalizar(bonus_texto))
+            if bonus_ref is None:
+                return None
+
+    return {
+        "quantidade": quantidade,
+        "lados": lados,
+        "valor_fixo": valor_fixo,
+        "bonus_refs": [{"referencia": bonus_ref, "sinal": sinal}] if bonus_ref else [],
+    }
+
+
+def _classificar_formula_textual(texto, inicio, fim):
+    separadores_anteriores = list(re.finditer(r"[;.!?\n]", texto[:inicio]))
+    inicio_janela = separadores_anteriores[-1].end() if separadores_anteriores else 0
+    separador_seguinte = re.search(r"[;.!?\n]", texto[fim:])
+    fim_janela = fim + separador_seguinte.start() if separador_seguinte else len(texto)
+    janela = texto[inicio_janela:fim_janela]
+    if re.search(r"\b(?:sem (?:dizer|indicar|especificar|informar)|nao (?:diz|indica|especifica|informa|define))\b", janela):
+        return None
+    posicao_formula = inicio - inicio_janela
+    marcadores = []
+    for tipo, padrao in (
+        ("cura", r"cura|curad[oa]s?|recupera(?:r|m)?|restaura(?:r|m)?"),
+        ("dano", r"dano|causa(?:r|ndo)?|sofre(?:r)?|ataque"),
+    ):
+        for correspondencia in re.finditer(padrao, janela):
+            distancia = max(
+                correspondencia.start() - posicao_formula,
+                posicao_formula - correspondencia.end(),
+                0,
+            )
+            marcadores.append((distancia, tipo))
+
+    if not marcadores:
+        return None
+    marcadores.sort()
+    if len(marcadores) > 1 and marcadores[0][0] == marcadores[1][0] and marcadores[0][1] != marcadores[1][1]:
+        return None
+    return marcadores[0][1]
+
+
+def _rotulo_formula(formula, parsed, bonus_refs):
+    base = f"{parsed['quantidade']}d{parsed['lados']}"
+    if parsed["valor_fixo"] > 0:
+        base += f"+{parsed['valor_fixo']}"
+    elif parsed["valor_fixo"] < 0:
+        base += str(parsed["valor_fixo"])
+    for referencia, sinal in bonus_refs:
+        base += f" {'+' if sinal > 0 else '-'} {referencia[2]}"
+    return base
+
+
+def _opcoes_rolagem_poder(poder, catalogo):
+    opcoes = []
+    aliases = _aliases_bonus(catalogo)
+
+    for campo in ("dano", "dano_secundario"):
+        especificacao = poder.get(campo)
+        if not isinstance(especificacao, dict):
+            continue
+        formula = especificacao.get("dados")
+        parsed = _parsear_formula(formula, catalogo)
+        if parsed is None:
+            continue
+        bonus_refs = parsed["bonus_refs"]
+        bonus_id = especificacao.get("atributo_bonus")
+        if bonus_id:
+            referencia = aliases.get(_normalizar(bonus_id))
+            if referencia is None:
+                continue
+            if all(item["referencia"] != referencia for item in bonus_refs):
+                bonus_refs.append({"referencia": referencia, "sinal": 1})
+        tipo = "cura" if "cura" in _normalizar(especificacao.get("tipo")) else "dano"
+        opcoes.append({
+            "id": campo,
+            "tipo": tipo,
+            "formula": _rotulo_formula(formula, parsed, [
+                (item["referencia"], item["sinal"]) for item in bonus_refs
+            ]),
+            "parsed": parsed,
+            "bonus_refs": bonus_refs,
+            "rotulo": "Cura" if tipo == "cura" else ("Dano secundário" if campo == "dano_secundario" else "Dano"),
+        })
+
+    padrao = _padrao_formula(catalogo)
+    for campo in ("descricao", "efeito"):
+        texto = _normalizar(poder.get(campo))
+        for indice, correspondencia in enumerate(padrao.finditer(texto)):
+            formula = correspondencia.group("formula")
+            parsed = _parsear_formula(formula, catalogo)
+            tipo = _classificar_formula_textual(texto, correspondencia.start("formula"), correspondencia.end("formula"))
+            if parsed is None or tipo is None:
+                continue
+            bonus_refs = parsed["bonus_refs"]
+            opcoes.append({
+                "id": f"{campo}_{indice}",
+                "tipo": tipo,
+                "formula": _rotulo_formula(formula, parsed, [
+                    (item["referencia"], item["sinal"]) for item in bonus_refs
+                ]),
+                "parsed": parsed,
+                "bonus_refs": bonus_refs,
+                "rotulo": "Cura (descrição)" if tipo == "cura" else "Dano (descrição)",
+            })
+    return opcoes
+
+
+def _valor_bonus(referencia, calculado):
+    tipo, chave, _ = referencia
+    if tipo == "atributo":
+        return int((calculado.get("atributos_finais") or {}).get(chave, 0))
+    pericia = (calculado.get("pericias") or {}).get(chave)
+    if pericia is None:
+        raise ValueError("A perícia usada como bônus não existe na ficha.")
+    return int(pericia.get("bonus_total") or 0)
 
 
 def _token_uid(handler):
@@ -82,12 +262,11 @@ class handler(BaseHTTPRequestHandler):
                 self._responder(200, {"sucesso": True, "rolagem_id": rolagem_id})
                 return
 
-            if acao != "rolar":
+            if acao not in {"rolar", "rolar_poder"}:
                 self._responder(400, {"sucesso": False, "erros": ["Ação inválida."]})
                 return
 
             personagem_id = corpo.get("personagem_id")
-            pericia_id = corpo.get("pericia_id")
             chave_idempotencia = corpo.get("chave_idempotencia")
             personagem = buscar_personagem(personagem_id) if personagem_id else None
             if personagem is None:
@@ -101,6 +280,78 @@ class handler(BaseHTTPRequestHandler):
                 return
 
             catalogo = carregar_catalogo()
+            if acao == "rolar_poder":
+                poder_id = corpo.get("poder_id")
+                componente_id = corpo.get("componente_id")
+                escolhas = personagem.get("escolhas") or {}
+                elemento_id = escolhas.get("elemento_id")
+                if not poder_id or poder_id not in (escolhas.get("poderes_escolhidos") or []):
+                    self._responder(403, {"sucesso": False, "erros": ["Esse poder não está escolhido nesta ficha."]})
+                    return
+
+                elemento = (catalogo.get("elementos") or {}).get(elemento_id) or {}
+                poder = (elemento.get("poderes") or {}).get(poder_id)
+                if poder is None:
+                    self._responder(400, {"sucesso": False, "erros": ["Este poder não possui uma fórmula oficial disponível para rolagem."]})
+                    return
+
+                opcoes = _opcoes_rolagem_poder(poder, catalogo)
+                opcao = next((item for item in opcoes if item["id"] == componente_id), None)
+                if opcao is None:
+                    self._responder(400, {"sucesso": False, "erros": ["A fórmula selecionada não é válida para este poder."]})
+                    return
+
+                existentes = []
+                if chave_idempotencia:
+                    existentes = list(rolagens.where("chave_idempotencia", "==", chave_idempotencia).limit(1).stream())
+                if existentes:
+                    dados = existentes[0].to_dict()
+                    self._responder(200, {"sucesso": True, "duplicada": True, "rolagem": {"id": existentes[0].id, **dados}})
+                    return
+
+                parsed = opcao["parsed"]
+                valores_dados = [
+                    secrets.randbelow(parsed["lados"]) + 1
+                    for _ in range(parsed["quantidade"])
+                ]
+                natural = sum(valores_dados)
+                modificador = parsed["valor_fixo"]
+                for bonus in opcao["bonus_refs"]:
+                    modificador += bonus["sinal"] * _valor_bonus(bonus["referencia"], personagem.get("calculado") or {})
+                resultado = natural + modificador
+                nome_personagem = escolhas.get("nome_personagem") or "Personagem sem nome"
+                usuario = db.collection("usuarios").document(uid).get()
+                nome_jogador = usuario.to_dict().get("nome") if usuario.exists else None
+                dados = {
+                    "campanha_id": campanha_id,
+                    "personagem_id": personagem_id,
+                    "personagem_nome": nome_personagem,
+                    "jogador_uid": uid,
+                    "jogador_nome": nome_jogador,
+                    "tipo_registro": "poder",
+                    "tipo_efeito": opcao["tipo"],
+                    "poder_id": poder_id,
+                    "poder_nome": poder.get("nome") or poder_id,
+                    "pericia_nome": poder.get("nome") or poder_id,
+                    "dado": opcao["formula"],
+                    "formula": opcao["formula"],
+                    "valores_dados": valores_dados,
+                    "natural": natural,
+                    "modificador": modificador,
+                    "resultado": resultado,
+                    "chave_idempotencia": chave_idempotencia,
+                    "created_at": firestore.SERVER_TIMESTAMP,
+                }
+                referencia = rolagens.document()
+                referencia.set(dados)
+                criado = referencia.get().to_dict()
+                criado["id"] = referencia.id
+                criado["minimo_visual"] = parsed["quantidade"]
+                criado["maximo_visual"] = parsed["quantidade"] * parsed["lados"]
+                self._responder(200, {"sucesso": True, "rolagem": criado})
+                return
+
+            pericia_id = corpo.get("pericia_id")
             if pericia_id not in (catalogo.get("pericias") or {}):
                 self._responder(400, {"sucesso": False, "erros": ["Perícia inválida."]})
                 return

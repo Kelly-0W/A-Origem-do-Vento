@@ -90,20 +90,18 @@ export default function FichaVisual({
   campanhasIds = [],
 }) {
   const [poderAberto, setPoderAberto] = useState(null)
+  const [poderAbertoId, setPoderAbertoId] = useState(null)
   const [periciaProcessando, setPericiaProcessando] = useState(null)
   const [erroPericia, setErroPericia] = useState(null)
   const [recursoProcessando, setRecursoProcessando] = useState(null)
   const [erroRecurso, setErroRecurso] = useState(null)
-  const [campanhaRolagemId, setCampanhaRolagemId] = useState(campanhasIds[0] || null)
+  const [campanhaRolagemSelecionada, setCampanhaRolagemSelecionada] = useState(campanhasIds[0] || null)
+  const campanhaRolagemId = campanhasIds.includes(campanhaRolagemSelecionada)
+    ? campanhaRolagemSelecionada
+    : campanhasIds[0] || null
   const [rolagemProcessando, setRolagemProcessando] = useState(false)
   const [rolagemVisual, setRolagemVisual] = useState(null)
   const [erroRolagem, setErroRolagem] = useState(null)
-
-  useEffect(() => {
-    if (!campanhasIds.includes(campanhaRolagemId)) {
-      setCampanhaRolagemId(campanhasIds[0] || null)
-    }
-  }, [campanhasIds, campanhaRolagemId])
 
   const { status, atributos_finais, pericias, grau_ascensao } = resultado
   const ataqueDesarmado = status?.ataque_desarmado
@@ -204,6 +202,16 @@ export default function FichaVisual({
     } finally {
       setRolagemProcessando(false)
     }
+  }
+
+  function abrirPoder(poder, poderId = null) {
+    setPoderAberto(poder)
+    setPoderAbertoId(poderId)
+  }
+
+  function fecharPoder() {
+    setPoderAberto(null)
+    setPoderAbertoId(null)
   }
 
   function aoClicarPericia(periciaId, p) {
@@ -525,7 +533,7 @@ export default function FichaVisual({
               Campanha
               <select
                 value={campanhaRolagemId || ''}
-                onChange={(e) => setCampanhaRolagemId(e.target.value)}
+                onChange={(e) => setCampanhaRolagemSelecionada(e.target.value)}
                 className="campo-input text-xs py-1"
               >
                 {campanhasIds.map((campanhaId) => (
@@ -543,6 +551,11 @@ export default function FichaVisual({
             </div>
           )}
         </div>
+        {interativo && campanhasIds.length === 0 && (
+          <p className="text-[11px] text-mist mb-2">
+            Vincule este personagem a uma campanha para habilitar e registrar rolagens.
+          </p>
+        )}
         {erroPericia && <p className="text-blood-bright text-xs mb-2">{erroPericia}</p>}
         {erroRolagem && <p className="text-blood-bright text-xs mb-2">{erroRolagem}</p>}
         {rolagemVisual && (
@@ -620,15 +633,21 @@ export default function FichaVisual({
                       </button>
                     </span>
                   )}
-                  {interativo && campanhasIds.length > 0 && (
+                  {interativo && (
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
                         rolarPericia(id)
                       }}
-                      disabled={rolagemProcessando || p.bloqueada}
-                      title={p.bloqueada ? 'Perícia bloqueada por exigir treinamento' : `Rolar D20 em ${nomePericia(catalogo, id)}`}
+                      disabled={rolagemProcessando || p.bloqueada || campanhasIds.length === 0}
+                      title={
+                        campanhasIds.length === 0
+                          ? 'Vincule este personagem a uma campanha para rolar.'
+                          : p.bloqueada
+                            ? 'Perícia bloqueada por exigir treinamento'
+                            : `Rolar D20 em ${nomePericia(catalogo, id)}`
+                      }
                       aria-label={`Rolar D20 em ${nomePericia(catalogo, id)}`}
                       className="w-6 h-6 rounded-full border border-gold/40 text-gold hover:bg-gold/10 hover:border-gold disabled:opacity-30 flex items-center justify-center transition-colors"
                     >
@@ -751,7 +770,7 @@ export default function FichaVisual({
               <p className="text-xs text-mist mb-2">{(espiritual.bonus_transformacao || []).join(' · ')}</p>
               {espiritual.poder_tribal && (
                 <button
-                  onClick={() => setPoderAberto(espiritual.poder_tribal)}
+                  onClick={() => abrirPoder(espiritual.poder_tribal)}
                   className="text-xs text-gold text-left hover:underline"
                 >
                   {espiritual.poder_tribal.nome}: <span className="text-mist">{espiritual.poder_tribal.descricao}</span>
@@ -768,7 +787,7 @@ export default function FichaVisual({
               {poderesResolvidos.map(({ id, poder }) => (
                 <button
                   key={id}
-                  onClick={() => setPoderAberto(poder)}
+                  onClick={() => abrirPoder(poder, id)}
                   className="text-left card-fantasy p-4 hover:border-white/20 transition-colors"
                 >
                   {id.startsWith('homebrew:') && (
@@ -787,8 +806,18 @@ export default function FichaVisual({
       )}
 
       {poderAberto && (
-        <ModalBase onFechar={() => setPoderAberto(null)}>
-          <PoderDetalhe p={poderAberto} />
+        <ModalBase onFechar={fecharPoder}>
+          <PoderDetalhe
+            key={poderAbertoId || 'poder-sem-id'}
+            p={poderAberto}
+            catalogoPericias={catalogo.pericias}
+            interativo={interativo}
+            contextoRolagem={
+              poderAbertoId && !poderAbertoId.startsWith('homebrew:')
+                ? { campanhaId: campanhaRolagemId, personagemId, poderId: poderAbertoId }
+                : null
+            }
+          />
         </ModalBase>
       )}
     </div>

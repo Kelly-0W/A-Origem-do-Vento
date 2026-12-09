@@ -1,8 +1,9 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
-  LayoutGrid, Users, BookOpen, Swords, Library, FlaskConical, Settings, Compass, LogOut, X,
+  LayoutGrid, Users, BookOpen, Swords, Library, FlaskConical, Settings, LogOut, X,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
+import RosaDosVentos from '../RosaDosVentos.jsx'
 
 const ITENS = [
   { to: '/', label: 'Painel', icon: LayoutGrid, fim: true },
@@ -39,13 +40,12 @@ export default function Sidebar({ aberto, onFechar }) {
         <div>
           <div className="app-brand">
             <div className="app-brand-selo">
-              <Compass size={39} strokeWidth={1.25} />
-              <span aria-hidden="true">✦</span>
+              <RosaDosVentos />
             </div>
             <div className="app-brand-nome">
               <span>A Origem</span>
               <strong>do Vento</strong>
-              <small>Crônicas de Midgard</small>
+              <small>Caminhos pro fim</small>
             </div>
             <button onClick={onFechar} className="app-sidebar-fechar" aria-label="Fechar menu">
               <X size={20} />

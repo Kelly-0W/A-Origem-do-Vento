@@ -15,13 +15,13 @@ export default function HistoricoRolagens({ campanhaId, ehMestre, usuario, catal
 
   useEffect(() => {
     if (!campanhaId || !usuario) return undefined
-    setErro(null)
     const q = query(
       collection(db, 'campanhas', campanhaId, 'rolagens'),
       orderBy('created_at', 'desc'),
       limit(limite)
     )
     return onSnapshot(q, (snap) => {
+      setErro(null)
       setRolagens(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
     }, () => setErro('Não foi possível acompanhar o histórico em tempo real.'))
   }, [campanhaId, usuario, limite])
@@ -47,7 +47,7 @@ export default function HistoricoRolagens({ campanhaId, ehMestre, usuario, catal
   function formatarData(valor) {
     if (!valor) return 'Agora'
     const data = typeof valor.toDate === 'function' ? valor.toDate() : new Date(valor)
-    return Number.isNaNaN(data.getTime()) ? 'Agora' : data.toLocaleString('pt-BR')
+    return Number.isNaN(data.getTime()) ? 'Agora' : data.toLocaleString('pt-BR')
   }
 
   return (
@@ -67,15 +67,26 @@ export default function HistoricoRolagens({ campanhaId, ehMestre, usuario, catal
         <div className="space-y-2">
           {rolagens.map((r) => (
             <article key={r.id} className="flex items-center gap-3 rounded border border-panel-border px-3 py-2 bg-void/20">
-              <RolagemDado compacto resultado={{ natural: r.natural }} />
+              <RolagemDado
+                compacto
+                resultado={{ natural: r.natural }}
+                formula={r.tipo_registro === 'poder' ? r.formula : 'D20'}
+              />
               <div className="min-w-0 flex-1">
                 <div className="text-xs sm:text-sm">
                   <span className="text-gold font-semibold">{r.personagem_nome}</span>
                   {r.jogador_nome && <span className="text-mist"> · {r.jogador_nome}</span>}
                 </div>
-                <div className="text-xs text-mist mt-0.5">
-                  {r.pericia_nome || nomePericia(catalogo, r.pericia_id)} · {r.dado} · Natural {r.natural} · Modificador {r.modificador >= 0 ? '+' : ''}{r.modificador}
-                </div>
+                {r.tipo_registro === 'poder' ? (
+                  <div className="text-xs text-mist mt-0.5">
+                    {r.tipo_efeito === 'cura' ? 'Cura' : 'Dano'} · {r.formula} · Dados {r.valores_dados.join(' + ')} = {r.natural}
+                    {r.modificador !== 0 && ` · Modificador ${r.modificador > 0 ? '+' : ''}${r.modificador}`}
+                  </div>
+                ) : (
+                  <div className="text-xs text-mist mt-0.5">
+                    {r.pericia_nome || nomePericia(catalogo, r.pericia_id)} · {r.dado} · Natural {r.natural} · Modificador {r.modificador >= 0 ? '+' : ''}{r.modificador}
+                  </div>
+                )}
                 <div className="text-[10px] text-mist/70 mt-1">{formatarData(r.created_at)}</div>
               </div>
               <div className="text-xl sm:text-2xl font-display font-bold text-gold">{r.resultado}</div>

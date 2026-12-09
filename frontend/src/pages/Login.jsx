@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Compass, Chrome, Ghost } from 'lucide-react'
+import { Chrome, Ghost } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
+import RosaDosVentos from '../components/RosaDosVentos.jsx'
 
 export default function Login() {
   const { entrar, cadastrar, entrarComGoogle, entrarAnonimo } = useAuth()
@@ -65,12 +66,12 @@ export default function Login() {
       <div className="w-full max-w-sm">
         <div className="login-brand">
           <div className="login-brand-selo">
-            <Compass size={39} strokeWidth={1.25} />
+            <RosaDosVentos />
           </div>
           <div className="login-brand-nome">
             <span>A Origem</span>
             <strong>do Vento</strong>
-            <small>Crônicas de Midgard</small>
+            <small>Caminhos pro fim</small>
           </div>
         </div>
 

@@ -72,12 +72,6 @@
   transform: rotate(45deg);
 }
 
-.app-brand-selo span {
-  position: absolute;
-  top: 17px;
-  font-size: 13px;
-}
-
 .app-brand-nome {
   display: flex;
   flex-direction: column;

@@ -1,3 +1,14 @@
+import { useState } from 'react'
+import { Dices } from 'lucide-react'
+import { api } from '../lib/api.js'
+import { extrairOpcoesRolagemPoder } from '../lib/formulasPoder.js'
+import RolagemDado from './RolagemDado.jsx'
+
+function novaChaveIdempotencia() {
+  return globalThis.crypto?.randomUUID?.()
+    || `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
 function LinhaDano({ rotulo, dano }) {
   if (!dano) return null
   return (
@@ -8,7 +19,61 @@ function LinhaDano({ rotulo, dano }) {
   )
 }
 
-export default function PoderDetalhe({ p }) {
+export default function PoderDetalhe({
+  p,
+  contextoRolagem = null,
+  catalogoPericias = {},
+  interativo = false,
+}) {
+  const [processando, setProcessando] = useState(false)
+  const [erroRolagem, setErroRolagem] = useState(null)
+  const [rolagem, setRolagem] = useState(null)
+  const opcoesRolagem = extrairOpcoesRolagemPoder(p, catalogoPericias)
+
+  async function rolar(opcao) {
+    if (processando || !contextoRolagem?.campanhaId || !contextoRolagem?.personagemId) return
+    setProcessando(true)
+    setErroRolagem(null)
+    const chaveIdempotencia = novaChaveIdempotencia()
+    try {
+      const { ok, dados } = await api.rolarPoder({
+        campanhaId: contextoRolagem.campanhaId,
+        personagemId: contextoRolagem.personagemId,
+        poderId: contextoRolagem.poderId,
+        componenteId: opcao.id,
+        chaveIdempotencia,
+      })
+      if (!ok || !dados?.sucesso) {
+        setErroRolagem(dados?.erros?.[0] || 'Não foi possível rolar esta fórmula.')
+        return
+      }
+      setRolagem(dados.rolagem)
+    } catch {
+      setErroRolagem('Falha de conexão. Tente rolar novamente.')
+    } finally {
+      setProcessando(false)
+    }
+  }
+
+  const resultadoPoder = rolagem && (
+    <div className="mt-3 flex items-center gap-3 rounded border border-gold/30 bg-void/30 p-3">
+      <RolagemDado
+        compacto
+        formula={rolagem.formula}
+        resultado={rolagem}
+        processando={processando}
+      />
+      <div className="min-w-0 text-xs">
+        <div className="text-gold font-semibold">{rolagem.tipo_efeito === 'cura' ? 'Cura' : 'Dano'}: {rolagem.resultado}</div>
+        <div className="text-mist mt-1">
+          Dados {rolagem.valores_dados.join(' + ')} ({rolagem.natural})
+          {rolagem.modificador !== 0 && ` · Modificador ${rolagem.modificador > 0 ? '+' : ''}${rolagem.modificador}`}
+        </div>
+        <div className="text-mist/80 mt-1">{rolagem.formula}</div>
+      </div>
+    </div>
+  )
+
   return (
     <div className="stat-tile">
       <div className="flex items-center justify-between gap-2 mb-1">
@@ -27,9 +92,6 @@ export default function PoderDetalhe({ p }) {
       <div className="flex flex-col gap-1">
         <LinhaDano rotulo="Dano" dano={p.dano} />
         <LinhaDano rotulo="Dano secundário" dano={p.dano_secundario} />
-        {/* Muitos poderes (escudos, controle, buffs) não causam dano numérico
-            e usam SÓ este campo pra descrever o efeito mecânico -- por
-            isso não pode ficar condicionado a existir "dano" primeiro. */}
         {p.efeito && (
           <p className="text-xs text-mist">
             Efeito: <span className="text-white">{p.efeito}</span>
@@ -47,6 +109,31 @@ export default function PoderDetalhe({ p }) {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {interativo && opcoesRolagem.length > 0 && (
+        <div className="mt-3 border-t border-panel-border pt-3">
+          <div className="flex flex-wrap gap-2">
+            {opcoesRolagem.map((opcao) => (
+              <button
+                key={opcao.id}
+                type="button"
+                onClick={() => rolar(opcao)}
+                disabled={processando || !contextoRolagem?.campanhaId}
+                title={!contextoRolagem?.campanhaId ? 'Vincule este personagem a uma campanha para registrar a rolagem.' : opcao.formula}
+                className="inline-flex items-center gap-1.5 rounded border border-gold/40 px-2.5 py-1.5 text-xs text-gold hover:border-gold hover:bg-gold/10 disabled:opacity-40"
+              >
+                <Dices size={14} />
+                {processando ? 'Rolando...' : opcao.rotulo}
+              </button>
+            ))}
+          </div>
+          {!contextoRolagem?.campanhaId && (
+            <p className="mt-2 text-[11px] text-mist">Vincule este personagem a uma campanha para registrar as rolagens no histórico.</p>
+          )}
+          {erroRolagem && <p className="mt-2 text-xs text-blood-bright" role="alert">{erroRolagem}</p>}
+          {resultadoPoder}
         </div>
       )}
     </div>
