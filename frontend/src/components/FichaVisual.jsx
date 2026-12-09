@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '../lib/firebase.js'
 import { ATRIBUTOS, NOMES_ATRIBUTOS, ABREV_ATRIBUTOS } from '../lib/constantes.js'
@@ -88,6 +88,7 @@ export default function FichaVisual({
   vidaTemporaria = null,
   onAtualizarRecurso = null,
   campanhasIds = [],
+  campanhasNomes = {},
 }) {
   const [poderAberto, setPoderAberto] = useState(null)
   const [poderAbertoId, setPoderAbertoId] = useState(null)
@@ -101,7 +102,9 @@ export default function FichaVisual({
     : campanhasIds[0] || null
   const [rolagemProcessando, setRolagemProcessando] = useState(false)
   const [rolagemVisual, setRolagemVisual] = useState(null)
+  const [rolagemAnimando, setRolagemAnimando] = useState(false)
   const [erroRolagem, setErroRolagem] = useState(null)
+  const concluirAnimacaoRolagem = useCallback(() => setRolagemAnimando(false), [])
 
   const { status, atributos_finais, pericias, grau_ascensao } = resultado
   const ataqueDesarmado = status?.ataque_desarmado
@@ -180,9 +183,11 @@ export default function FichaVisual({
   }
 
   async function rolarPericia(periciaId) {
-    if (rolagemProcessando || !campanhaRolagemId || !personagemId) return
+    if (rolagemProcessando || rolagemAnimando || !campanhaRolagemId || !personagemId) return
     setRolagemProcessando(true)
     setErroRolagem(null)
+    setRolagemVisual(null)
+    setRolagemAnimando(false)
     const chaveIdempotencia = globalThis.crypto?.randomUUID?.()
       || `${Date.now()}-${Math.random().toString(36).slice(2)}`
     try {
@@ -196,6 +201,7 @@ export default function FichaVisual({
         setErroRolagem(dados?.erros?.[0] || 'Não foi possível realizar a rolagem.')
         return
       }
+      setRolagemAnimando(true)
       setRolagemVisual(dados.rolagem)
     } catch {
       setErroRolagem('Falha de conexão. Tente rolar novamente.')
@@ -538,7 +544,7 @@ export default function FichaVisual({
               >
                 {campanhasIds.map((campanhaId) => (
                   <option key={campanhaId} value={campanhaId} className="bg-void text-white">
-                    {campanhaId}
+                    {campanhasNomes[campanhaId] || 'Campanha sem nome'}
                   </option>
                 ))}
               </select>
@@ -560,11 +566,22 @@ export default function FichaVisual({
         {erroRolagem && <p className="text-blood-bright text-xs mb-2">{erroRolagem}</p>}
         {rolagemVisual && (
           <div className="mb-3 flex items-center gap-3 rounded border border-gold/30 bg-void/30 px-3 py-2">
-            <RolagemDado compacto resultado={rolagemVisual} processando={rolagemProcessando} />
+            <RolagemDado
+              compacto
+              resultado={rolagemVisual}
+              processando={rolagemProcessando}
+              onAnimacaoConcluida={concluirAnimacaoRolagem}
+            />
             <div className="text-sm">
-              <span className="text-mist">Rolagem final:</span>{' '}
-              <span className="text-gold font-display font-bold text-xl">{rolagemVisual.resultado}</span>
-              <span className="text-mist text-xs ml-2">D20 {rolagemVisual.natural} + {rolagemVisual.modificador}</span>
+              {rolagemAnimando ? (
+                <span className="text-mist">Rolando...</span>
+              ) : (
+                <>
+                  <span className="text-mist">Rolagem final:</span>{' '}
+                  <span className="text-gold font-display font-bold text-xl">{rolagemVisual.resultado}</span>
+                  <span className="text-mist text-xs ml-2">D20 {rolagemVisual.natural} + {rolagemVisual.modificador}</span>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -640,7 +657,7 @@ export default function FichaVisual({
                         e.stopPropagation()
                         rolarPericia(id)
                       }}
-                      disabled={rolagemProcessando || p.bloqueada || campanhasIds.length === 0}
+                      disabled={rolagemProcessando || rolagemAnimando || p.bloqueada || campanhasIds.length === 0}
                       title={
                         campanhasIds.length === 0
                           ? 'Vincule este personagem a uma campanha para rolar.'

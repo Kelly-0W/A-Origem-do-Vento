@@ -1,49 +1,69 @@
 import { useEffect, useRef, useState } from 'react'
 import { Dices } from 'lucide-react'
 
-export default function RolagemDado({ resultado, processando = false, compacto = false, formula = 'D20' }) {
-  const [numero, setNumero] = useState(resultado?.natural ?? null)
+export default function RolagemDado({
+  resultado,
+  processando = false,
+  compacto = false,
+  formula = 'D20',
+  animar = true,
+  onAnimacaoConcluida,
+}) {
+  const [numero, setNumero] = useState(() => animar ? null : resultado?.natural ?? null)
   const intervaloRef = useRef(null)
+  const aoConcluirRef = useRef(onAnimacaoConcluida)
+
+  useEffect(() => {
+    aoConcluirRef.current = onAnimacaoConcluida
+  }, [onAnimacaoConcluida])
 
   useEffect(() => {
     if (processando) return
     if (!resultado) return
+    if (!animar) return
 
     const reduzMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (reduzMovimento) {
       setNumero(resultado.natural)
+      aoConcluirRef.current?.()
       return
     }
 
-    let valorAtual = resultado.natural
     let tempo = 0
-    const passos = formula === 'D20' ? [18, 4, 12, 7, 20, 3, 15, 9] : null
+    let encerrada = false
+    let seguranca
     const minimo = resultado.minimo_visual || 1
     const maximo = resultado.maximo_visual || 20
-    setNumero(passos ? passos[0] : Math.floor(Math.random() * (maximo - minimo + 1)) + minimo)
+    const sortearVisual = () => formula === 'D20'
+      ? Math.floor(Math.random() * 20) + 1
+      : Math.floor(Math.random() * (maximo - minimo + 1)) + minimo
+    const finalizar = () => {
+      if (encerrada) return
+      encerrada = true
+      window.clearInterval(intervaloRef.current)
+      window.clearTimeout(seguranca)
+      setNumero(resultado.natural)
+      aoConcluirRef.current?.()
+    }
+
+    setNumero(sortearVisual())
     intervaloRef.current = window.setInterval(() => {
       tempo += 1
-      if (!passos || tempo < passos.length) {
-        valorAtual = passos ? passos[tempo] : Math.floor(Math.random() * (maximo - minimo + 1)) + minimo
-        setNumero(valorAtual)
-      } else {
-        window.clearInterval(intervaloRef.current)
-        setNumero(resultado.natural)
-      }
-    }, 230)
+      if (tempo >= 18) finalizar()
+      else setNumero(sortearVisual())
+    }, 100)
 
-    const seguranca = window.setTimeout(() => {
-      window.clearInterval(intervaloRef.current)
-      setNumero(resultado.natural)
-    }, 2050)
+    seguranca = window.setTimeout(finalizar, 2000)
 
     return () => {
+      encerrada = true
       window.clearTimeout(seguranca)
       window.clearInterval(intervaloRef.current)
     }
-  }, [resultado, processando, formula])
+  }, [resultado, processando, formula, animar])
 
   const tamanho = compacto ? 'h-14 w-14' : 'h-28 w-28'
+  const numeroExibido = animar ? numero : resultado?.natural ?? null
 
   return (
     <div className={`relative ${tamanho} shrink-0`} aria-live="polite">
@@ -65,7 +85,7 @@ export default function RolagemDado({ resultado, processando = false, compacto =
       <span className={`absolute inset-0 flex items-center justify-center font-display font-bold text-white ${compacto ? 'text-lg' : 'text-3xl'}`}>
         {processando
           ? <Dices className="animate-pulse" size={compacto ? 20 : 34} />
-          : (resultado ? numero ?? '—' : '—')}
+          : (resultado ? numeroExibido ?? '—' : '—')}
       </span>
     </div>
   )

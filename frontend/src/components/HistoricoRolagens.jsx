@@ -71,6 +71,7 @@ export default function HistoricoRolagens({ campanhaId, ehMestre, usuario, catal
                 compacto
                 resultado={{ natural: r.natural }}
                 formula={r.tipo_registro === 'poder' ? r.formula : 'D20'}
+                animar={false}
               />
               <div className="min-w-0 flex-1">
                 <div className="text-xs sm:text-sm">

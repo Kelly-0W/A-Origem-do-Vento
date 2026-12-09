@@ -100,6 +100,7 @@ export default function PersonagemDetalhe() {
   const [carregando, setCarregando] = useState(true)
   const [erroCarregamento, setErroCarregamento] = useState(null)
   const [personagem, setPersonagem] = useState(null)
+  const [campanhasNomes, setCampanhasNomes] = useState({})
   const [poderesHomebrewCampanha, setPoderesHomebrewCampanha] = useState([])
   const [catalogo, setCatalogo] = useState({ racas: {}, classes: {}, origens: {}, elementos: {}, pericias: {}, sagracanticos: {}, itens: {}, materiais: {}, reliquias: {} })
 
@@ -138,6 +139,18 @@ export default function PersonagemDetalhe() {
           ? novoCatalogo.elementos?.caca?.espirituais?.[escolhasFicha.espiritual_escolhido]?.elemento_id
           : escolhasFicha.elemento_id
         const campanhasIds = dados.campanhas_ids || []
+        const respostasCampanhas = await Promise.allSettled(
+          campanhasIds.map((campanhaId) => getDoc(doc(db, 'campanhas', campanhaId)))
+        )
+        const nomesCampanhas = {}
+        respostasCampanhas.forEach((resposta, indice) => {
+          if (resposta.status === 'fulfilled' && resposta.value.exists()) {
+            nomesCampanhas[campanhasIds[indice]] = resposta.value.data().nome || null
+          } else if (resposta.status === 'rejected') {
+            console.error('Não foi possível carregar o nome de uma campanha.', resposta.reason)
+          }
+        })
+        setCampanhasNomes(nomesCampanhas)
         const respostasHomebrew = await Promise.all(campanhasIds.map(async (campanhaId) => {
           try {
             const resposta = await api.dadosHomebrewCampanha(campanhaId)
@@ -405,6 +418,7 @@ export default function PersonagemDetalhe() {
               personagemId={id}
               donoUid={personagem.dono_uid}
               campanhasIds={personagem.campanhas_ids || []}
+              campanhasNomes={campanhasNomes}
               onAtualizado={(novoCalculado, novasEscolhas) =>
                 setPersonagem((prev) => ({
                   ...prev,

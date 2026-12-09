@@ -47,6 +47,7 @@ describe('PoderDetalhe', () => {
         componenteId: 'dano',
       }))
     })
-    expect(await screen.findByText('Dano: 15')).toBeInTheDocument()
+    expect(screen.getByText('Rolando...')).toBeInTheDocument()
+    expect(await screen.findByText('Dano: 15', {}, { timeout: 3000 })).toBeInTheDocument()
   })
 })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Dices } from 'lucide-react'
 import { api } from '../lib/api.js'
 import { extrairOpcoesRolagemPoder } from '../lib/formulasPoder.js'
@@ -28,12 +28,16 @@ export default function PoderDetalhe({
   const [processando, setProcessando] = useState(false)
   const [erroRolagem, setErroRolagem] = useState(null)
   const [rolagem, setRolagem] = useState(null)
+  const [rolagemAnimando, setRolagemAnimando] = useState(false)
   const opcoesRolagem = extrairOpcoesRolagemPoder(p, catalogoPericias)
+  const concluirAnimacaoRolagem = useCallback(() => setRolagemAnimando(false), [])
 
   async function rolar(opcao) {
     if (processando || !contextoRolagem?.campanhaId || !contextoRolagem?.personagemId) return
     setProcessando(true)
     setErroRolagem(null)
+    setRolagem(null)
+    setRolagemAnimando(false)
     const chaveIdempotencia = novaChaveIdempotencia()
     try {
       const { ok, dados } = await api.rolarPoder({
@@ -47,6 +51,7 @@ export default function PoderDetalhe({
         setErroRolagem(dados?.erros?.[0] || 'Não foi possível rolar esta fórmula.')
         return
       }
+      setRolagemAnimando(true)
       setRolagem(dados.rolagem)
     } catch {
       setErroRolagem('Falha de conexão. Tente rolar novamente.')
@@ -62,14 +67,21 @@ export default function PoderDetalhe({
         formula={rolagem.formula}
         resultado={rolagem}
         processando={processando}
+        onAnimacaoConcluida={concluirAnimacaoRolagem}
       />
       <div className="min-w-0 text-xs">
-        <div className="text-gold font-semibold">{rolagem.tipo_efeito === 'cura' ? 'Cura' : 'Dano'}: {rolagem.resultado}</div>
-        <div className="text-mist mt-1">
-          Dados {rolagem.valores_dados.join(' + ')} ({rolagem.natural})
-          {rolagem.modificador !== 0 && ` · Modificador ${rolagem.modificador > 0 ? '+' : ''}${rolagem.modificador}`}
-        </div>
-        <div className="text-mist/80 mt-1">{rolagem.formula}</div>
+        {rolagemAnimando ? (
+          <div className="text-mist">Rolando...</div>
+        ) : (
+          <>
+            <div className="text-gold font-semibold">{rolagem.tipo_efeito === 'cura' ? 'Cura' : 'Dano'}: {rolagem.resultado}</div>
+            <div className="text-mist mt-1">
+              Dados {rolagem.valores_dados.join(' + ')} ({rolagem.natural})
+              {rolagem.modificador !== 0 && ` · Modificador ${rolagem.modificador > 0 ? '+' : ''}${rolagem.modificador}`}
+            </div>
+            <div className="text-mist/80 mt-1">{rolagem.formula}</div>
+          </>
+        )}
       </div>
     </div>
   )
@@ -120,7 +132,7 @@ export default function PoderDetalhe({
                 key={opcao.id}
                 type="button"
                 onClick={() => rolar(opcao)}
-                disabled={processando || !contextoRolagem?.campanhaId}
+                disabled={processando || rolagemAnimando || !contextoRolagem?.campanhaId}
                 title={!contextoRolagem?.campanhaId ? 'Vincule este personagem a uma campanha para registrar a rolagem.' : opcao.formula}
                 className="inline-flex items-center gap-1.5 rounded border border-gold/40 px-2.5 py-1.5 text-xs text-gold hover:border-gold hover:bg-gold/10 disabled:opacity-40"
               >
