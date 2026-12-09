@@ -344,9 +344,17 @@ export default function CampanhaDetalhe() {
       <div className="flex border-b border-panel-border mb-6">
         <button className={`tab-item ${aba === 'mesa' ? 'active' : ''}`} onClick={() => setAba('mesa')}>Mesa</button>
         <button className={`tab-item ${aba === 'homebrew' ? 'active' : ''}`} onClick={() => setAba('homebrew')}>Homebrew</button>
+        <button className={`tab-item ${aba === 'registros' ? 'active' : ''}`} onClick={() => setAba('registros')}>Registros</button>
       </div>
 
-      {aba === 'homebrew' ? <HomebrewCampanha campanhaId={id} usuario={usuario} /> : <>
+      {aba === 'homebrew' ? <HomebrewCampanha campanhaId={id} usuario={usuario} /> : aba === 'registros' ? (
+        <HistoricoRolagens
+          campanhaId={id}
+          ehMestre={ehMestre}
+          usuario={usuario}
+          catalogo={catalogo}
+        />
+      ) : <>
       <SecaoPersonagensCampanha
         participantes={participantes}
         catalogo={catalogo}
@@ -399,15 +407,6 @@ export default function CampanhaDetalhe() {
           onAdicionar={adicionarPersonagemExistente}
         />
       )}
-
-      <div className="mt-8">
-        <HistoricoRolagens
-          campanhaId={id}
-          ehMestre={ehMestre}
-          usuario={usuario}
-          catalogo={catalogo}
-        />
-      </div>
 
       {ehMestre && <PainelMestre campanhaId={id} mestreUid={usuario.uid} onMesaAtualizada={carregar} />}
       </>}
