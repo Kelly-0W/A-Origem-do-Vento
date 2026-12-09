@@ -404,6 +404,7 @@ export default function PersonagemDetalhe() {
               interativo={ehDono}
               personagemId={id}
               donoUid={personagem.dono_uid}
+              campanhasIds={personagem.campanhas_ids || []}
               onAtualizado={(novoCalculado, novasEscolhas) =>
                 setPersonagem((prev) => ({
                   ...prev,

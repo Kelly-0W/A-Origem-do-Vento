@@ -1,8 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Poder from './PoderDetalhe.jsx'
+import './BibliotecaDetalhe.css'
 
 const NOME_ATRIBUTO = { for: 'Força', des: 'Destreza', con: 'Constituição', int: 'Inteligência', sab: 'Sabedoria', car: 'Carisma' }
+const EXTENSOES_IMAGEM = ['webp', 'png', 'jpg', 'jpeg']
 
 function fmtMod(valor) {
   if (valor === null || valor === undefined) return null
@@ -833,7 +835,7 @@ const RENDERIZADORES = {
   bestiario: DetalheBestiario,
 }
 
-export default function BibliotecaDetalhe({ colecao, item, onFechar }) {
+export default function BibliotecaDetalhe({ colecao, id, item, onFechar }) {
   useEffect(() => {
     const aoTeclar = (e) => e.key === 'Escape' && onFechar()
     window.addEventListener('keydown', aoTeclar)
@@ -843,29 +845,71 @@ export default function BibliotecaDetalhe({ colecao, item, onFechar }) {
   if (!item) return null
 
   const Renderizador = RENDERIZADORES[colecao]
+  const nomeColecao = {
+    racas: 'Raça',
+    classes: 'Classe',
+    origens: 'Origem',
+    elementos: 'Poder elemental',
+    itens: 'Item',
+    reliquias: 'Relíquia',
+    pericias: 'Perícia',
+    bestiario: 'Bestiário',
+  }[colecao] || 'Biblioteca'
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 sm:p-10 overflow-y-auto animate-fade-up"
-      onClick={onFechar}
-    >
+    <div className="biblioteca-detalhe-fundo" onClick={onFechar}>
       <div
-        className="card-fantasy w-full max-w-2xl p-6 relative"
+        key={`${colecao}-${id}`}
+        className="biblioteca-detalhe-painel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="biblioteca-detalhe-titulo"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onFechar}
-          className="absolute top-4 right-4 text-mist hover:text-white text-xl leading-none"
+          className="biblioteca-detalhe-fechar"
           aria-label="Fechar"
         >
           ×
         </button>
 
-        <h2 className="text-2xl font-display text-white mb-4 pr-8">{item.nome}</h2>
+        <div className="biblioteca-detalhe-conteudo">
+          <span className="biblioteca-detalhe-tipo">{nomeColecao}</span>
+          <h2 id="biblioteca-detalhe-titulo">{item.nome}</h2>
+          <ImagemDetalhe colecao={colecao} id={id} nome={item.nome} />
 
-        {Renderizador ? <Renderizador item={item} /> : <p className="text-sm text-mist">Sem detalhe disponível para esta coleção.</p>}
+          {Renderizador ? <Renderizador item={item} /> : <p>Sem detalhe disponível para esta coleção.</p>}
+        </div>
       </div>
     </div>,
     document.body
+  )
+}
+
+function ImagemDetalhe({ colecao, id, nome }) {
+  const [indiceExtensao, setIndiceExtensao] = useState(0)
+  const [semImagem, setSemImagem] = useState(false)
+
+  function aoFalharCarregamento() {
+    if (indiceExtensao < EXTENSOES_IMAGEM.length - 1) {
+      setIndiceExtensao((indice) => indice + 1)
+    } else {
+      setSemImagem(true)
+    }
+  }
+
+  return (
+    <div className="biblioteca-detalhe-imagem">
+      {!semImagem ? (
+        <img
+          src={`/assets/compendio/${colecao}/${id}.${EXTENSOES_IMAGEM[indiceExtensao]}`}
+          alt={`Ilustração de ${nome}`}
+          onError={aoFalharCarregamento}
+        />
+      ) : (
+        <span>Ilustração não cadastrada</span>
+      )}
+    </div>
   )
 }

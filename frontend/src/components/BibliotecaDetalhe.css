@@ -1,0 +1,137 @@
+.biblioteca-detalhe-fundo {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, .68);
+  animation: biblioteca-aparecer .18s ease-out;
+}
+
+.biblioteca-detalhe-painel {
+  position: relative;
+  width: min(660px, 47vw);
+  height: 100%;
+  overflow-y: auto;
+  border-left: 1px solid #a87d45;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(255,255,255,.62), transparent 58%),
+    repeating-linear-gradient(0deg, rgba(112,76,38,.025) 0 1px, transparent 1px 5px),
+    #ead7b3;
+  box-shadow: -20px 0 60px rgba(0, 0, 0, .38);
+  color: #281b13;
+  animation: biblioteca-deslizar .22s ease-out;
+}
+
+.biblioteca-detalhe-conteudo {
+  padding: 32px clamp(22px, 3vw, 42px) 48px;
+}
+
+.biblioteca-detalhe-tipo {
+  display: block;
+  margin: 0 42px 3px 0;
+  color: #825728;
+  font-family: Georgia, serif;
+  font-size: 12px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.biblioteca-detalhe-painel h2 {
+  margin: 0 42px 18px 0;
+  color: #5b2119;
+  font-family: Georgia, serif;
+  font-size: clamp(29px, 3vw, 42px);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.biblioteca-detalhe-fechar {
+  position: absolute;
+  z-index: 1;
+  top: 17px;
+  right: 18px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(91, 33, 25, .48);
+  border-radius: 50%;
+  background: #5b2119;
+  color: #f3dfb7;
+  font-size: 27px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.biblioteca-detalhe-imagem {
+  display: grid;
+  min-height: 210px;
+  max-height: 38vh;
+  aspect-ratio: 4 / 3;
+  place-items: center;
+  overflow: hidden;
+  margin-bottom: 24px;
+  border: 1px solid rgba(116, 77, 37, .4);
+  background:
+    radial-gradient(ellipse, rgba(180, 138, 76, .2), transparent 67%),
+    rgba(114, 76, 39, .07);
+  color: #876b48;
+  font-family: Georgia, serif;
+  font-size: 12px;
+  font-style: italic;
+}
+
+.biblioteca-detalhe-imagem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.biblioteca-detalhe-painel .text-mist,
+.biblioteca-detalhe-painel .text-white {
+  color: #493725 !important;
+}
+
+.biblioteca-detalhe-painel .text-gold {
+  color: #80551f !important;
+}
+
+.biblioteca-detalhe-painel .text-blood-bright {
+  color: #762d22 !important;
+}
+
+.biblioteca-detalhe-painel .border-panel-border {
+  border-color: rgba(93, 62, 33, .28) !important;
+}
+
+.biblioteca-detalhe-painel .card-fantasy,
+.biblioteca-detalhe-painel .stat-tile {
+  border-color: rgba(93, 62, 33, .24);
+  background: rgba(255, 255, 255, .24);
+  box-shadow: none;
+}
+
+.biblioteca-detalhe-painel .bg-forest-dark\/40,
+.biblioteca-detalhe-painel .bg-blood-dark\/30 {
+  background: rgba(126, 91, 48, .1);
+}
+
+@keyframes biblioteca-aparecer {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes biblioteca-deslizar {
+  from { transform: translateX(24px); }
+  to { transform: translateX(0); }
+}
+
+@media (max-width: 700px) {
+  .biblioteca-detalhe-painel {
+    width: 100%;
+    border-left: 0;
+  }
+
+  .biblioteca-detalhe-conteudo {
+    padding: 28px 20px 40px;
+  }
+}

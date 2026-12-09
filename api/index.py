@@ -23,6 +23,7 @@ from backend.handlers.responder_ascensao import handler as ResponderAscensaoHand
 from backend.handlers.responder_redistribuicao_atributos import handler as ResponderRedistribuicaoHandler
 from backend.handlers.solicitar_redistribuicao_atributos import handler as SolicitarRedistribuicaoHandler
 from backend.handlers.validar_e_calcular_ficha import handler as ValidarECalcularFichaHandler
+from backend.handlers.rolagens_campanha import handler as RolagensCampanhaHandler
 
 HANDLERS = {
     "amigo_personagens": AmigoPersonagensHandler,
@@ -38,6 +39,7 @@ HANDLERS = {
     "responder_redistribuicao_atributos": ResponderRedistribuicaoHandler,
     "solicitar_redistribuicao_atributos": SolicitarRedistribuicaoHandler,
     "validar_e_calcular_ficha": ValidarECalcularFichaHandler,
+    "rolagens_campanha": RolagensCampanhaHandler,
 }
 
 

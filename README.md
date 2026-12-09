@@ -97,12 +97,22 @@ cd A-Origem-do-Vento
 ```
 
 ### 2. Configurar e Executar o Frontend
+Em um primeiro terminal, na raiz do repositório, inicie as rotas locais da API:
+
+```bash
+vercel dev --listen 3000
+```
+
+Em outro terminal, inicie o frontend:
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Acesse a aplicação em `http://localhost:5173`.
+Acesse a aplicação em `http://localhost:5173`. A Biblioteca depende da API local em `localhost:3000`.
+
+Para publicar, mantenha a raiz do repositório como Root Directory no Vercel; o `vercel.json` configura o build de `frontend` e as funções da API. Configure também no projeto Vercel as variáveis `VITE_FIREBASE_*` usadas pelo frontend.
 
 ### 3. Testar o Motor em Python (CLI Local)
 Para testar a validação de fichas e cálculos das regras diretamente no Python:

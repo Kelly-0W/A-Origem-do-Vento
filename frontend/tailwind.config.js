@@ -4,24 +4,24 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['Cinzel', 'serif'],
-        body: ['Manrope', 'sans-serif'],
+        display: ['Cormorant Garamond', 'serif'],
+        body: ['DM Sans', 'sans-serif'],
       },
       colors: {
-        void: '#0a0908',
-        panel: '#141210',
-        'panel-border': 'rgba(255,255,255,0.08)',
+        void: '#160f0c',
+        panel: '#241815',
+        'panel-border': 'rgba(219,180,120,0.18)',
         blood: {
-          DEFAULT: '#7a1f1f',
-          dark: '#4a1414',
-          bright: '#a52a2a',
+          DEFAULT: '#87382c',
+          dark: '#51231d',
+          bright: '#cf765d',
         },
         forest: {
-          DEFAULT: '#1f3d2b',
-          dark: '#122318',
+          DEFAULT: '#72553c',
+          dark: '#39271f',
         },
-        gold: '#c9a227',
-        mist: '#8b8880',
+        gold: '#d8ab65',
+        mist: '#b5a48e',
       },
       keyframes: {
         'fade-up': {

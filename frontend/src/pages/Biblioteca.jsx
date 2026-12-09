@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
 import BibliotecaDetalhe from '../components/BibliotecaDetalhe.jsx'
 import ExplicacaoPericias from '../components/ExplicacaoPericias.jsx'
+import './Biblioteca.css'
 
 const ABAS = [
   { id: 'racas', label: 'Raças' },
@@ -19,20 +20,33 @@ export default function Biblioteca() {
   const [busca, setBusca] = useState('')
   const [itens, setItens] = useState({})
   const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState('')
   const [selecionado, setSelecionado] = useState(null) // { id, item }
 
   useEffect(() => {
-    setCarregando(true)
-    api.buscarBiblioteca(aba).then(({ dados }) => {
-      setItens(dados?.itens ?? {})
-      setCarregando(false)
-    })
-  }, [aba])
+    let ativo = true
 
-  // A troca de aba fecha o detalhe aberto, pra evitar mostrar um item
-  // de uma coleção diferente da que está sendo exibida.
-  useEffect(() => {
-    setSelecionado(null)
+    async function carregar() {
+      setCarregando(true)
+      setErro('')
+      try {
+        const resposta = await api.buscarBiblioteca(aba)
+        if (!resposta.ok) {
+          throw new Error(resposta.dados?.erros?.[0] || 'Não foi possível carregar esta coleção.')
+        }
+        if (ativo) setItens(resposta.dados?.itens ?? {})
+      } catch (error) {
+        if (ativo) {
+          setItens({})
+          setErro(error.message || 'Não foi possível carregar esta coleção.')
+        }
+      } finally {
+        if (ativo) setCarregando(false)
+      }
+    }
+
+    carregar()
+    return () => { ativo = false }
   }, [aba])
 
   const entradas = Object.entries(itens).filter(([, item]) =>
@@ -40,61 +54,66 @@ export default function Biblioteca() {
   )
 
   return (
-    <div className="pt-2">
-      <h1 className="text-3xl mb-1">Biblioteca</h1>
-      <p className="text-mist mb-6">Catálogo de raças, classes, poderes, artefatos e criaturas do mundo.</p>
+    <div className="biblioteca-pagina">
+      <header className="biblioteca-cabecalho">
+        <span className="biblioteca-sobretitulo">✦ &nbsp; Compêndio de Midgard</span>
+        <h1>Biblioteca</h1>
+        <p>Catálogo de raças, classes, poderes, artefatos e criaturas do mundo.</p>
+      </header>
 
-      <div className="flex gap-2 mb-6 flex-wrap">
+      <nav className="biblioteca-abas" aria-label="Coleções da biblioteca">
         {ABAS.map((a) => (
           <button
             key={a.id}
-            onClick={() => setAba(a.id)}
-            className={`px-4 py-2 rounded-md text-xs uppercase tracking-widest border
-              ${aba === a.id ? 'border-blood-bright text-white bg-blood-dark/30' : 'border-panel-border text-mist'}`}
+            onClick={() => {
+              setAba(a.id)
+              setSelecionado(null)
+            }}
+            className={`biblioteca-aba ${aba === a.id ? 'ativa' : ''}`}
+            aria-pressed={aba === a.id}
           >
             {a.label}
           </button>
         ))}
-      </div>
+      </nav>
 
       {aba === 'pericias' && !carregando && <ExplicacaoPericias pericias={itens} />}
 
-      <input
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-        placeholder="Buscar..."
-        className="w-full bg-panel border border-panel-border rounded-md px-4 py-3 mb-6 text-sm outline-none focus:border-gold/50"
-      />
+      <label className="biblioteca-busca">
+        <span aria-hidden="true">⌕</span>
+        <input
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder={`Buscar ${ABAS.find((a) => a.id === aba)?.label.toLowerCase()}...`}
+          aria-label="Buscar na coleção"
+        />
+      </label>
 
       {carregando ? (
-        <p className="text-mist text-sm">Carregando...</p>
+        <p className="biblioteca-estado">Carregando coleção...</p>
+      ) : erro ? (
+        <p className="biblioteca-estado biblioteca-erro" role="alert">{erro}</p>
       ) : entradas.length === 0 ? (
-        <p className="text-mist text-sm">Nada encontrado.</p>
+        <p className="biblioteca-estado">Nada encontrado nesta coleção.</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="biblioteca-grade">
           {entradas.map(([id, item]) => (
             <button
               key={id}
               onClick={() => setSelecionado({ id, item })}
-              className="card-fantasy p-5 text-left hover:border-gold/50 transition-colors duration-150 cursor-pointer"
+              className={`biblioteca-cartao ${selecionado?.id === id ? 'selecionado' : ''}`}
+              aria-pressed={selecionado?.id === id}
             >
-              {aba === 'bestiario' && item.categoria && (
-                <span className="inline-block text-[10px] uppercase tracking-widest text-gold border border-gold/40 rounded px-2 py-0.5 mb-2">
-                  {item.categoria}
-                </span>
-              )}
-              {aba === 'reliquias' && item.categoria && (
-                <span className="inline-block text-[10px] uppercase tracking-widest text-gold border border-gold/40 rounded px-2 py-0.5 mb-2">
-                  {item.categoria.replace('_', '/')}
-                </span>
-              )}
-              <div className="font-display font-semibold mb-2">{item.nome}</div>
-              {aba === 'reliquias' && item.epiteto && (
-                <p className="text-[11px] text-mist italic mb-1">{item.epiteto}</p>
-              )}
-              <p className="text-xs text-mist line-clamp-3">
+              <span className="biblioteca-cartao-topo">
+                {item.categoria && <span>{aba === 'reliquias' ? item.categoria.replace('_', '/') : item.categoria}</span>}
+                <span aria-hidden="true">↗</span>
+              </span>
+              <span className="biblioteca-cartao-titulo">{item.nome}</span>
+              {aba === 'reliquias' && item.epiteto && <span className="biblioteca-cartao-epiteto">{item.epiteto}</span>}
+              <span className="biblioteca-cartao-descricao">
                 {item.descricao_curta || item.descricao || item.comportamento_e_alvo_prioritario || item.descricao_forja_zero || ''}
-              </p>
+              </span>
+              <span className="biblioteca-cartao-link">Ver detalhes <span aria-hidden="true">→</span></span>
             </button>
           ))}
         </div>
@@ -102,6 +121,7 @@ export default function Biblioteca() {
 
       <BibliotecaDetalhe
         colecao={aba}
+        id={selecionado?.id}
         item={selecionado?.item}
         onFechar={() => setSelecionado(null)}
       />

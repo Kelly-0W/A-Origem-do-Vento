@@ -1,8 +1,9 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 
 export default function RotaProtegida({ children }) {
   const { usuario, carregando } = useAuth()
+  const location = useLocation()
 
   if (carregando) {
     return (
@@ -13,7 +14,7 @@ export default function RotaProtegida({ children }) {
   }
 
   if (!usuario) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/login" replace state={{ voltarPara: location.pathname + location.search }} />
   }
 
   return children

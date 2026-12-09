@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Wind, Chrome, Ghost } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Compass, Chrome, Ghost } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 
 export default function Login() {
   const { entrar, cadastrar, entrarComGoogle, entrarAnonimo } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const destino = location.state?.voltarPara || '/'
 
   const [modo, setModo] = useState('entrar') // 'entrar' | 'cadastrar'
   const [nome, setNome] = useState('')
@@ -24,7 +26,7 @@ export default function Login() {
       } else {
         await cadastrar(nome, email, senha)
       }
-      navigate('/')
+      navigate(destino, { replace: true })
     } catch (err) {
       setErro(traduzirErro(err.code))
     } finally {
@@ -37,7 +39,7 @@ export default function Login() {
     setEnviando(true)
     try {
       await entrarComGoogle()
-      navigate('/')
+      navigate(destino, { replace: true })
     } catch (err) {
       setErro(traduzirErro(err.code))
     } finally {
@@ -50,7 +52,7 @@ export default function Login() {
     setEnviando(true)
     try {
       await entrarAnonimo()
-      navigate('/')
+      navigate(destino, { replace: true })
     } catch (err) {
       setErro(traduzirErro(err.code))
     } finally {
@@ -61,13 +63,14 @@ export default function Login() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-void px-4">
       <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-14 h-14 rounded-full border border-gold/60 flex items-center justify-center text-gold mb-4">
-            <Wind size={24} />
+        <div className="login-brand">
+          <div className="login-brand-selo">
+            <Compass size={39} strokeWidth={1.25} />
           </div>
-          <div className="text-center leading-tight">
-            <div className="font-display font-bold text-lg">A ORIGEM</div>
-            <div className="font-display text-xs tracking-[0.3em] text-gold">DO VENTO</div>
+          <div className="login-brand-nome">
+            <span>A Origem</span>
+            <strong>do Vento</strong>
+            <small>Crônicas de Midgard</small>
           </div>
         </div>
 
@@ -160,7 +163,7 @@ export default function Login() {
           </div>
 
           <p className="text-[11px] text-mist text-center leading-relaxed mt-4">
-            "Testar sem criar conta" cria um personagem temporário só neste navegador —
+            &quot;Testar sem criar conta&quot; cria um personagem temporário só neste navegador —
             bom pra uma one-shot ou pra conhecer o sistema. Dá pra transformar em conta de
             verdade depois, sem perder nada.
           </p>

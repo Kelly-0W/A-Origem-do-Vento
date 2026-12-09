@@ -11,13 +11,13 @@ export default function AppLayout() {
   const [menuAberto, setMenuAberto] = useState(false)
 
   return (
-    <div className="flex min-h-screen bg-void">
+    <div className="app-shell">
       <Sidebar aberto={menuAberto} onFechar={() => setMenuAberto(false)} />
-      <div className="flex-1 min-w-0">
+      <div className="app-canvas">
         <TopBar onAbrirMenu={() => setMenuAberto(true)} />
 
         {usuario?.isAnonymous && (
-          <div className="mx-4 sm:mx-8 mt-4 px-4 py-3 rounded-md border border-gold/40 bg-gold/5 flex items-center justify-between gap-4 flex-wrap">
+          <div className="app-aviso mx-4 sm:mx-8 mt-4 px-4 py-3 rounded-md border border-gold/40 flex items-center justify-between gap-4 flex-wrap">
             <span className="text-xs text-mist">
               Você está testando como visitante. Seus personagens ficam só neste navegador até você salvar a conta.
             </span>
@@ -27,7 +27,7 @@ export default function AppLayout() {
           </div>
         )}
 
-        <main className="px-4 sm:px-8 pb-12 animate-fade-up">
+        <main className="app-main animate-fade-up">
           <Outlet />
         </main>
       </div>

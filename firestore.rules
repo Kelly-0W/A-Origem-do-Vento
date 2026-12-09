@@ -175,6 +175,13 @@ service cloud.firestore {
           || request.auth.uid in get(/databases/$(database)/documents/campanhas/$(campanhaId)).data.jogadores_uids);
         allow write: if false;
       }
+
+      match /rolagens/{rolagemId} {
+        allow read: if estaAutenticado()
+          && (get(/databases/$(database)/documents/campanhas/$(campanhaId)).data.mestre_id == request.auth.uid
+            || request.auth.uid in get(/databases/$(database)/documents/campanhas/$(campanhaId)).data.jogadores_uids);
+        allow write: if false;
+      }
     }
 
     // ---- Encontros de combate ----

@@ -7,6 +7,8 @@ import { api } from '../lib/api.js'
 import ModalBase from './ModalBase.jsx'
 import PoderDetalhe from './PoderDetalhe.jsx'
 import JornadaSagracantico from './JornadaSagracantico.jsx'
+import { Dices } from 'lucide-react'
+import RolagemDado from './RolagemDado.jsx'
 
 const NOMES_STATUS = { vida: 'Vida', sanidade: 'Sanidade', arche: 'Arché', defesa: 'Defesa' }
 
@@ -85,12 +87,23 @@ export default function FichaVisual({
   bonusVidaMaxima = null,
   vidaTemporaria = null,
   onAtualizarRecurso = null,
+  campanhasIds = [],
 }) {
   const [poderAberto, setPoderAberto] = useState(null)
   const [periciaProcessando, setPericiaProcessando] = useState(null)
   const [erroPericia, setErroPericia] = useState(null)
   const [recursoProcessando, setRecursoProcessando] = useState(null)
   const [erroRecurso, setErroRecurso] = useState(null)
+  const [campanhaRolagemId, setCampanhaRolagemId] = useState(campanhasIds[0] || null)
+  const [rolagemProcessando, setRolagemProcessando] = useState(false)
+  const [rolagemVisual, setRolagemVisual] = useState(null)
+  const [erroRolagem, setErroRolagem] = useState(null)
+
+  useEffect(() => {
+    if (!campanhasIds.includes(campanhaRolagemId)) {
+      setCampanhaRolagemId(campanhasIds[0] || null)
+    }
+  }, [campanhasIds, campanhaRolagemId])
 
   const { status, atributos_finais, pericias, grau_ascensao } = resultado
   const ataqueDesarmado = status?.ataque_desarmado
@@ -165,6 +178,31 @@ export default function FichaVisual({
       setErroPericia('Não foi possível atualizar essa perícia agora.')
     } finally {
       setPericiaProcessando(null)
+    }
+  }
+
+  async function rolarPericia(periciaId) {
+    if (rolagemProcessando || !campanhaRolagemId || !personagemId) return
+    setRolagemProcessando(true)
+    setErroRolagem(null)
+    const chaveIdempotencia = globalThis.crypto?.randomUUID?.()
+      || `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    try {
+      const { ok, dados } = await api.rolarPericia({
+        campanhaId: campanhaRolagemId,
+        personagemId,
+        periciaId,
+        chaveIdempotencia,
+      })
+      if (!ok || !dados?.sucesso) {
+        setErroRolagem(dados?.erros?.[0] || 'Não foi possível realizar a rolagem.')
+        return
+      }
+      setRolagemVisual(dados.rolagem)
+    } catch {
+      setErroRolagem('Falha de conexão. Tente rolar novamente.')
+    } finally {
+      setRolagemProcessando(false)
     }
   }
 
@@ -482,6 +520,22 @@ export default function FichaVisual({
       <div className="mb-8">
         <div className="flex items-center justify-between mb-3">
           <div className="text-xs uppercase tracking-widest text-mist">Perícias</div>
+          {interativo && campanhasIds.length > 0 && (
+            <label className="flex items-center gap-2 text-[10px] text-mist">
+              Campanha
+              <select
+                value={campanhaRolagemId || ''}
+                onChange={(e) => setCampanhaRolagemId(e.target.value)}
+                className="campo-input text-xs py-1"
+              >
+                {campanhasIds.map((campanhaId) => (
+                  <option key={campanhaId} value={campanhaId} className="bg-void text-white">
+                    {campanhaId}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {interativo && (
             <div className="text-[11px] text-mist">
               Clique pra treinar/destreinar · <span className="text-gold">+</span> soma um retreino (+2 cada, sem limite) ·
@@ -490,6 +544,17 @@ export default function FichaVisual({
           )}
         </div>
         {erroPericia && <p className="text-blood-bright text-xs mb-2">{erroPericia}</p>}
+        {erroRolagem && <p className="text-blood-bright text-xs mb-2">{erroRolagem}</p>}
+        {rolagemVisual && (
+          <div className="mb-3 flex items-center gap-3 rounded border border-gold/30 bg-void/30 px-3 py-2">
+            <RolagemDado compacto resultado={rolagemVisual} processando={rolagemProcessando} />
+            <div className="text-sm">
+              <span className="text-mist">Rolagem final:</span>{' '}
+              <span className="text-gold font-display font-bold text-xl">{rolagemVisual.resultado}</span>
+              <span className="text-mist text-xs ml-2">D20 {rolagemVisual.natural} + {rolagemVisual.modificador}</span>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
           {periciasOrdenadas.map(([id, p]) => {
             const processando = periciaProcessando === id
@@ -555,6 +620,21 @@ export default function FichaVisual({
                       </button>
                     </span>
                   )}
+                  {interativo && campanhasIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        rolarPericia(id)
+                      }}
+                      disabled={rolagemProcessando || p.bloqueada}
+                      title={p.bloqueada ? 'Perícia bloqueada por exigir treinamento' : `Rolar D20 em ${nomePericia(catalogo, id)}`}
+                      aria-label={`Rolar D20 em ${nomePericia(catalogo, id)}`}
+                      className="w-6 h-6 rounded-full border border-gold/40 text-gold hover:bg-gold/10 hover:border-gold disabled:opacity-30 flex items-center justify-center transition-colors"
+                    >
+                      {rolagemProcessando ? <span className="animate-pulse text-[9px]">···</span> : <Dices size={14} />}
+                    </button>
+                  )}
                   <span>{p.bonus_total >= 0 ? '+' : ''}{p.bonus_total}</span>
                 </span>
               </>
@@ -565,9 +645,19 @@ export default function FichaVisual({
               ${processando ? 'opacity-50' : ''}`
 
             return interativo ? (
-              <button key={id} type="button" onClick={() => aoClicarPericia(id, p)} disabled={processando} className={classeBase}>
+              <div
+                key={id}
+                role="button"
+                tabIndex={0}
+                onClick={() => aoClicarPericia(id, p)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') aoClicarPericia(id, p)
+                }}
+                aria-disabled={processando}
+                className={classeBase}
+              >
                 {conteudo}
-              </button>
+              </div>
             ) : (
               <div key={id} className={classeBase}>
                 {conteudo}

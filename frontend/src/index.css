@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,7 +7,8 @@
 @layer base {
   body {
     @apply font-body bg-void;
-    background-image: radial-gradient(ellipse at top, rgba(122, 31, 31, 0.06), transparent 60%);
+    color: #f0e6d3;
+    background-image: radial-gradient(ellipse at 72% -10%, rgba(112, 47, 34, 0.22), transparent 43rem), radial-gradient(ellipse at 5% 100%, rgba(151, 100, 47, 0.12), transparent 42rem);
   }
   h1, h2, h3, h4 {
     @apply font-display;
@@ -38,18 +39,19 @@
 
 @layer components {
   .card-fantasy {
-    @apply bg-panel border border-panel-border rounded-lg;
+    @apply bg-panel border border-panel-border rounded-sm;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.025), 0 18px 38px rgba(0,0,0,.2);
   }
 
   .btn-primary {
-    @apply inline-flex items-center gap-2 px-4 py-2 rounded-md font-display text-sm tracking-wide
-           bg-blood-dark border border-blood-bright/40 text-white
-           hover:bg-blood transition-colors duration-150;
+    @apply inline-flex items-center gap-2 px-4 py-2.5 rounded-sm font-display text-sm tracking-wide
+           bg-blood border border-gold/50 text-white
+           hover:bg-blood-bright hover:text-void transition-colors duration-150;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center gap-2 px-4 py-2 rounded-md font-display text-sm tracking-wide
-           bg-forest-dark border border-forest/60 text-white
+    @apply inline-flex items-center gap-2 px-4 py-2.5 rounded-sm font-display text-sm tracking-wide
+           bg-forest-dark border border-gold/25 text-white
            hover:bg-forest transition-colors duration-150;
   }
 
@@ -72,7 +74,7 @@
   }
 
   .campo-input {
-    @apply bg-void border border-panel-border rounded-md px-3 py-2.5 text-sm outline-none
+    @apply bg-void border border-panel-border rounded-sm px-3 py-2.5 text-sm outline-none
            focus:border-gold/50 transition-colors placeholder:text-mist/50;
   }
 

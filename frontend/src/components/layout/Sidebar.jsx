@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
-  LayoutGrid, Users, BookOpen, Swords, Library, FlaskConical, Settings, Wind, LogOut, X,
+  LayoutGrid, Users, BookOpen, Swords, Library, FlaskConical, Settings, Compass, LogOut, X, Sparkles,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 
@@ -35,61 +35,61 @@ export default function Sidebar({ aberto, onFechar }) {
         <div className="fixed inset-0 z-40 bg-black/60 md:hidden" onClick={onFechar} />
       )}
 
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[280px] border-r border-panel-border bg-void flex flex-col justify-between
-          transition-transform duration-200 ease-out
-          ${aberto ? 'translate-x-0' : '-translate-x-full'}
-          md:translate-x-0 md:w-[319px] md:h-screen md:sticky md:top-0`}
-      >
+      <aside className={`app-sidebar ${aberto ? 'aberto' : ''}`}>
         <div>
-          <div className="flex items-center justify-between gap-3 px-6 py-6 border-b border-panel-border">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full border border-gold/60 flex items-center justify-center text-gold shrink-0">
-                <Wind size={18} />
-              </div>
-              <div className="leading-tight">
-                <div className="font-display font-bold text-sm">A ORIGEM</div>
-                <div className="font-display text-[11px] tracking-[0.2em] text-gold">DO VENTO</div>
-              </div>
+          <div className="app-brand">
+            <div className="app-brand-selo">
+              <Compass size={39} strokeWidth={1.25} />
+              <span aria-hidden="true">✦</span>
             </div>
-            <button onClick={onFechar} className="text-mist hover:text-white md:hidden" aria-label="Fechar menu">
+            <div className="app-brand-nome">
+              <span>A Origem</span>
+              <strong>do Vento</strong>
+              <small>Crônicas de Midgard</small>
+            </div>
+            <button onClick={onFechar} className="app-sidebar-fechar" aria-label="Fechar menu">
               <X size={20} />
             </button>
           </div>
 
-          <nav className="flex flex-col gap-1 p-4">
+          <div className="app-nav-legenda">Jornada</div>
+          <nav className="app-nav" aria-label="Navegação principal">
             {ITENS.map(({ to, label, icon: Icon, fim }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={fim}
                 onClick={onFechar}
-                className={({ isActive }) => `sidebar-item ${isActive ? 'active' : ''}`}
+                className={({ isActive }) => `app-nav-link ${isActive ? 'ativo' : ''}`}
               >
-                <Icon size={16} />
-                {label}
+                <Icon size={17} strokeWidth={1.7} />
+                <span>{label}</span>
               </NavLink>
             ))}
+            <a
+              href="/teste-v2"
+              target="_blank"
+              rel="noreferrer"
+              className="app-nav-link app-nav-teste"
+              title="Abre a versão de teste em uma nova aba"
+            >
+              <Sparkles size={17} strokeWidth={1.7} /> <span>Versão de teste</span>
+            </a>
           </nav>
         </div>
 
-        <div className="px-6 py-6 border-t border-panel-border">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-full border border-panel-border flex items-center justify-center text-sm font-display">
+        <div className="app-profile">
+          <div className="app-profile-identidade">
+            <div className="app-avatar">
               {nome[0]?.toUpperCase()}
             </div>
-            <div className="leading-tight min-w-0">
-              <div className="text-sm font-semibold truncate">{nome}</div>
-              <div className="text-[11px] uppercase tracking-wide text-mist">
-                {usuario?.isAnonymous ? 'Visitante' : 'Jogador'}
-              </div>
+            <div className="app-profile-texto">
+              <strong>{nome}</strong>
+              <span>{usuario?.isAnonymous ? 'Visitante' : 'Jogador'}</span>
             </div>
           </div>
-          <button
-            onClick={aoSair}
-            className="flex items-center gap-2 text-xs text-mist hover:text-blood-bright transition-colors"
-          >
-            <LogOut size={14} /> Sair
+          <button onClick={aoSair} className="app-sair">
+            <LogOut size={15} /> <span>Sair</span>
           </button>
         </div>
       </aside>

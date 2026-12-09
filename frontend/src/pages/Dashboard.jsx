@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Flame } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Compass, Crosshair, Flame, LibraryBig, ScrollText, Sparkles, UsersRound, Wind } from 'lucide-react'
 import { collection, query, where, getDocs } from 'firebase/firestore'
 import { db } from '../lib/firebase.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -44,64 +44,50 @@ export default function Dashboard() {
   }, [usuario, carregandoAuth])
 
   return (
-    <div className="pt-2">
-      <div className="flex items-start justify-between mb-10">
-        <div>
-          <div className="flex items-center gap-2 text-blood-bright text-xs uppercase tracking-widest mb-2">
-            <Flame size={14} /> Bem-vindo de volta
+    <div className="portal">
+      <section className="portal-hero">
+        <div className="portal-heroi-texto">
+          <p className="portal-rubrica"><Sparkles size={14} /> Livro de jornadas</p>
+          <h1>O vento já sabe<br />o caminho, <em>{nome}.</em></h1>
+          <p>Retome uma história, reúna a mesa ou escreva a primeira página de uma nova lenda.</p>
+          <div className="portal-acoes">
+            <Link to="/personagens/novo" className="portal-cta"><UsersRound size={17} /> Criar personagem</Link>
+            <Link to="/campanhas" className="portal-link">Abrir campanhas <ArrowUpRight size={16} /></Link>
           </div>
-          <h1 className="text-4xl mb-3">{nome}, o vento sopra novamente</h1>
-          <p className="text-mist max-w-2xl">
-            O que vamos jogar hoje? Escolha um personagem, entre em uma campanha ou forje uma nova lenda.
-          </p>
         </div>
-        <Link to="/personagens/novo" className="btn-primary whitespace-nowrap">+ Novo Personagem</Link>
-      </div>
+      </section>
 
-      <div className="flex items-center justify-between border-b border-panel-border pb-2 mb-4">
-        <h2 className="text-sm uppercase tracking-widest text-mist">Seus Personagens</h2>
-        <Link to="/personagens" className="text-gold text-xs uppercase tracking-widest">Ver todos →</Link>
-      </div>
-
-      {carregando ? (
-        <p className="text-mist text-sm">Carregando...</p>
-      ) : personagens.length === 0 ? (
-        <div className="card-fantasy p-8 text-mist text-sm">
-          Nenhum personagem ainda.{' '}
-          <Link to="/personagens/novo" className="text-gold">Forje o primeiro</Link>.
+      <div className="portal-divisor"><span>Seu círculo de jogo</span></div>
+      <section className="portal-corpo">
+        <div className="portal-personagens">
+          <div className="portal-cabecalho-secao"><div><p className="portal-rubrica"><ScrollText size={14} /> Personagens</p><h2>Quem caminha com você</h2></div><Link to="/personagens">Ver todos <ArrowUpRight size={15} /></Link></div>
+          {carregando ? <p className="portal-status">Abrindo suas fichas…</p> : personagens.length === 0 ? (
+            <Link to="/personagens/novo" className="portal-vazio"><Wind size={26} /><span>Seu grupo ainda não tem um rosto. <b>Forje o primeiro personagem.</b></span><ArrowUpRight size={18} /></Link>
+          ) : (
+            <div className="portal-fichas">{personagens.map((p, indice) => <FichaPortal key={p.id} personagem={p} indice={indice} racas={racas} classes={classes} />)}</div>
+          )}
         </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {personagens.map((p) => {
-            const nomePersonagem = p.escolhas?.nome_personagem || 'Personagem sem nome'
-            const raca = racas[p.escolhas?.raca_id]?.nome || p.escolhas?.raca_id
-            const classe = classes[p.escolhas?.classe_id]?.nome || p.escolhas?.classe_id
-            const vida = p.calculado?.status?.vida
-
-            return (
-              <Link key={p.id} to={`/personagens/${p.id}`} className="card-fantasy overflow-hidden hover:border-white/20 transition-colors">
-                <div className="h-40 bg-panel-border/40 overflow-hidden flex items-center justify-center">
-                  {p.imagem_base64 ? (
-                    <img src={p.imagem_base64} alt={nomePersonagem} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-mist text-xs">Sem foto</span>
-                  )}
-                </div>
-                <div className="p-4">
-                  <div className="font-display font-semibold">{nomePersonagem}</div>
-                  <div className="text-xs text-mist mb-2">{classe}</div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] uppercase tracking-wide text-mist">{raca}</span>
-                    {vida != null && (
-                      <span className="text-[11px] px-2 py-1 rounded border border-gold/40 text-gold">Vida {vida}</span>
-                    )}
-                  </div>
-                </div>
-              </Link>
-            )
-          })}
-        </div>
-      )}
+        <aside className="portal-atalhos">
+          <p className="portal-rubrica"><Compass size={14} /> Próximo passo</p>
+          <Link to="/combate"><Crosshair size={21} /><span><b>Abrir combate</b><small>Ordem, condições e turnos</small></span><ArrowUpRight size={15} /></Link>
+          <Link to="/biblioteca"><LibraryBig size={21} /><span><b>Consultar compêndio</b><small>Itens, poderes e criaturas</small></span><ArrowUpRight size={15} /></Link>
+          <Link to="/homebrew"><BookOpen size={21} /><span><b>Criar para a mesa</b><small>Poderes e habilidades próprias</small></span><ArrowUpRight size={15} /></Link>
+          <div className="portal-nota"><Flame size={17} /><p><b>A mesa começa aqui.</b> Todas as mudanças em fichas e campanhas são salvas no seu espaço de jogo.</p></div>
+        </aside>
+      </section>
     </div>
   )
+}
+
+function FichaPortal({ personagem, indice, racas, classes }) {
+  const nomePersonagem = personagem.escolhas?.nome_personagem || 'Personagem sem nome'
+  const raca = racas[personagem.escolhas?.raca_id]?.nome || personagem.escolhas?.raca_id || 'Origem desconhecida'
+  const classe = classes[personagem.escolhas?.classe_id]?.nome || personagem.escolhas?.classe_id || 'Sem vocação'
+  const vida = personagem.calculado?.status?.vida
+  return <Link to={`/personagens/${personagem.id}`} className="portal-ficha">
+    <span className="portal-indice">0{indice + 1}</span>
+    <div className="portal-retrato">{personagem.imagem_base64 ? <img src={personagem.imagem_base64} alt={nomePersonagem} /> : <Wind size={26} />}</div>
+    <div className="portal-ficha-corpo"><h3>{nomePersonagem}</h3><p>{raca} <i>·</i> {classe}</p></div>
+    <div className="portal-vida">{vida != null ? <><b>{vida}</b><span>vida</span></> : <ArrowUpRight size={18} />}</div>
+  </Link>
 }

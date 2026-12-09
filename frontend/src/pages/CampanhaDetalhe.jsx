@@ -20,6 +20,7 @@ import ModalBase from '../components/ModalBase.jsx'
 import PainelMestre from '../components/PainelMestre.jsx'
 import SecaoPersonagensCampanha from '../components/SecaoPersonagensCampanha.jsx'
 import HomebrewCampanha from '../components/HomebrewCampanha.jsx'
+import HistoricoRolagens from '../components/HistoricoRolagens.jsx'
 
 // Lista, dentro do modal, os personagens do próprio jogador que AINDA não
 // estão nessa campanha -- escolher um chama `onAdicionar`, que faz o
@@ -100,18 +101,23 @@ export default function CampanhaDetalhe() {
   const [campanha, setCampanha] = useState(null)
   const [personagensDaCampanha, setPersonagensDaCampanha] = useState([])
   const [participantes, setParticipantes] = useState([])
-  const [catalogo, setCatalogo] = useState({ racas: {}, classes: {} })
+  const [catalogo, setCatalogo] = useState({ racas: {}, classes: {}, pericias: {} })
   const [modalAberto, setModalAberto] = useState(false)
   const [codigoCopiado, setCodigoCopiado] = useState(false)
   const [aba, setAba] = useState('mesa')
   const [removendoPersonagemId, setRemovendoPersonagemId] = useState(null)
 
   useEffect(() => {
-    Promise.all([api.buscarBiblioteca('racas'), api.buscarBiblioteca('classes')]).then(
-      ([racasResp, classesResp]) => {
+    Promise.all([
+      api.buscarBiblioteca('racas'),
+      api.buscarBiblioteca('classes'),
+      api.buscarBiblioteca('pericias'),
+    ]).then(
+      ([racasResp, classesResp, periciasResp]) => {
         setCatalogo({
           racas: racasResp.dados?.itens || {},
           classes: classesResp.dados?.itens || {},
+          pericias: periciasResp.dados?.itens || {},
         })
       }
     )
@@ -393,6 +399,15 @@ export default function CampanhaDetalhe() {
           onAdicionar={adicionarPersonagemExistente}
         />
       )}
+
+      <div className="mt-8">
+        <HistoricoRolagens
+          campanhaId={id}
+          ehMestre={ehMestre}
+          usuario={usuario}
+          catalogo={catalogo}
+        />
+      </div>
 
       {ehMestre && <PainelMestre campanhaId={id} mestreUid={usuario.uid} onMesaAtualizada={carregar} />}
       </>}

@@ -1,23 +1,42 @@
 import { Menu, ShieldQuestion } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 import NotificacaoSino from '../NotificacaoSino.jsx'
 import ListaAmigos from '../ListaAmigos.jsx'
 
 export default function TopBar({ onAbrirMenu }) {
+  const { pathname } = useLocation()
+  const paginas = [
+    ['/personagens/novo', 'Criar personagem'],
+    ['/personagens/', 'Ficha de personagem'],
+    ['/personagens', 'Personagens'],
+    ['/campanhas/', 'Detalhes da campanha'],
+    ['/campanhas', 'Campanhas'],
+    ['/combate', 'Combate'],
+    ['/biblioteca', 'Biblioteca'],
+    ['/homebrew', 'Homebrew'],
+    ['/configuracoes', 'Configurações'],
+  ]
+  const titulo = pathname === '/'
+    ? 'Painel'
+    : paginas.find(([rota]) => pathname.startsWith(rota))?.[1] || 'A Origem do Vento'
+
   return (
-    <>
-      <div className="h-[3px] bg-gradient-to-r from-blood-dark via-blood-bright to-blood-dark" />
-      <header className="flex items-center justify-between md:justify-end gap-3 px-4 sm:px-8 py-6">
+      <header className="app-topbar">
         <button
           onClick={onAbrirMenu}
-          className="w-10 h-10 rounded-md border border-panel-border flex items-center justify-center text-mist hover:text-white hover:border-white/30 transition-colors md:hidden"
+          className="app-menu-abrir"
           aria-label="Abrir menu"
         >
           <Menu size={18} />
         </button>
-        <div className="flex items-center gap-3">
+        <div className="app-topbar-titulo">
+          <span>O seu mundo</span>
+          <strong>{titulo}</strong>
+        </div>
+        <div className="app-topbar-acoes">
           <a
             href="mailto:aorigemdovento@gmail.com"
-            className="w-10 h-10 rounded-md border border-panel-border flex items-center justify-center text-mist hover:text-white hover:border-white/30 transition-colors shrink-0"
+            className="app-topbar-suporte"
             aria-label="Suporte"
           >
             <ShieldQuestion size={18} />
@@ -26,6 +45,5 @@ export default function TopBar({ onAbrirMenu }) {
           <ListaAmigos />
         </div>
       </header>
-    </>
   )
 }

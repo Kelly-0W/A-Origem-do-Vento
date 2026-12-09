@@ -63,6 +63,25 @@ async function get(caminho) {
 }
 
 export const api = {
+  rolarPericia: ({ campanhaId, personagemId, periciaId, chaveIdempotencia }) =>
+    postAutenticado('rolagens_campanha', {
+      acao: 'rolar',
+      campanha_id: campanhaId,
+      personagem_id: personagemId,
+      pericia_id: periciaId,
+      chave_idempotencia: chaveIdempotencia,
+    }),
+  excluirRolagem: ({ campanhaId, rolagemId }) =>
+    postAutenticado('rolagens_campanha', {
+      acao: 'excluir',
+      campanha_id: campanhaId,
+      rolagem_id: rolagemId,
+    }),
+  limparRolagens: (campanhaId) =>
+    postAutenticado('rolagens_campanha', {
+      acao: 'limpar',
+      campanha_id: campanhaId,
+    }),
   listarHomebrew: () => homebrewFetch(),
   salvarHomebrew: (habilidade, id = null) => homebrewFetch({ method: 'POST', body: { acao: 'salvar', habilidade, id } }),
   dadosHomebrewCampanha: (campanhaId) => homebrewFetch({ query: `campanha_id=${encodeURIComponent(campanhaId)}` }),
