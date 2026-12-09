@@ -635,6 +635,11 @@ export default function FichaVisual({
                       ? `${rolagemVisual.formula} ${rolagemVisual.natural}${rolagemVisual.modificador > 0 ? ` + ${rolagemVisual.modificador}` : rolagemVisual.modificador < 0 ? ` - ${Math.abs(rolagemVisual.modificador)}` : ''}`
                       : `D20 ${rolagemVisual.natural} + ${rolagemVisual.modificador}`}
                   </span>
+                  {rolagemVisual.valores_dados?.length > 1 && (
+                    <div className="text-mist text-xs mt-1">
+                      {rolagemVisual.valores_dados.map((valor, indice) => `Dado ${indice + 1}: ${valor}`).join(' · ')}
+                    </div>
+                  )}
                 </>
               )}
             </div>

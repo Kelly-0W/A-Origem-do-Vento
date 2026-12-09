@@ -49,5 +49,6 @@ describe('PoderDetalhe', () => {
     })
     expect(screen.getByText('Rolando...')).toBeInTheDocument()
     expect(await screen.findByText('Dano: 15', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText((texto) => texto.includes('Dado 1: 5') && texto.includes('Dado 2: 7'))).toBeInTheDocument()
   })
 })

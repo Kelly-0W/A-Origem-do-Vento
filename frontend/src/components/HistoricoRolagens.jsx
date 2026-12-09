@@ -80,12 +80,12 @@ export default function HistoricoRolagens({ campanhaId, ehMestre, usuario, catal
                 </div>
                 {r.tipo_registro === 'poder' ? (
                   <div className="text-xs text-mist mt-0.5">
-                    {r.tipo_efeito === 'cura' ? 'Cura' : 'Dano'} · {r.formula} · Dados {r.valores_dados.join(' + ')} = {r.natural}
+                    {r.tipo_efeito === 'cura' ? 'Cura' : 'Dano'} · {r.formula} · {r.valores_dados.map((valor, indice) => `Dado ${indice + 1}: ${valor}`).join(' · ')} = {r.natural}
                     {r.modificador !== 0 && ` · Modificador ${r.modificador > 0 ? '+' : ''}${r.modificador}`}
                   </div>
                 ) : r.tipo_registro === 'livre' ? (
                   <div className="text-xs text-mist mt-0.5">
-                    Rolagem livre · {r.formula} · Dados {r.valores_dados.join(' + ')} = {r.natural}
+                    Rolagem livre · {r.formula} · {r.valores_dados.map((valor, indice) => `Dado ${indice + 1}: ${valor}`).join(' · ')} = {r.natural}
                     {r.modificador !== 0 && ` · Modificador ${r.modificador > 0 ? '+' : ''}${r.modificador}`}
                   </div>
                 ) : (

@@ -41,6 +41,7 @@ describe('FichaVisual rolagem livre', () => {
         rolagem: {
           tipo_registro: 'livre',
           formula: '3d8',
+          valores_dados: [4, 5, 3],
           natural: 12,
           modificador: -2,
           resultado: 10,
@@ -69,5 +70,7 @@ describe('FichaVisual rolagem livre', () => {
       }))
     })
     expect(await screen.findAllByText('Rolando...')).toHaveLength(2)
+    expect(await screen.findByText('Dado 1: 4 · Dado 2: 5 · Dado 3: 3', {}, { timeout: 3000 }))
+      .toBeInTheDocument()
   })
 })

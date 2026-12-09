@@ -76,7 +76,10 @@ export default function PoderDetalhe({
           <>
             <div className="text-gold font-semibold">{rolagem.tipo_efeito === 'cura' ? 'Cura' : 'Dano'}: {rolagem.resultado}</div>
             <div className="text-mist mt-1">
-              Dados {rolagem.valores_dados.join(' + ')} ({rolagem.natural})
+              {rolagem.valores_dados.length > 1
+                ? rolagem.valores_dados.map((valor, indice) => `Dado ${indice + 1}: ${valor}`).join(' · ')
+                : `Dado: ${rolagem.valores_dados[0]}`}
+              {' '}({rolagem.natural})
               {rolagem.modificador !== 0 && ` · Modificador ${rolagem.modificador > 0 ? '+' : ''}${rolagem.modificador}`}
             </div>
             <div className="text-mist/80 mt-1">{rolagem.formula}</div>
