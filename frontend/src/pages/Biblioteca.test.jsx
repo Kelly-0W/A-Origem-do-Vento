@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api.js'
 import Biblioteca from './Biblioteca.jsx'
-import CompendioTeste from './CompendioTeste.jsx'
 
 vi.mock('../lib/api.js', () => ({
   api: { buscarBiblioteca: vi.fn() },
@@ -53,6 +52,21 @@ describe('Biblioteca com ilustrações no detalhe', () => {
     })
   })
 
+  it('adapta a proporção da moldura às dimensões originais da imagem', async () => {
+    render(<Biblioteca />)
+    fireEvent.click(await screen.findByRole('button', { name: /Humana/ }))
+
+    const detalhe = await screen.findByRole('dialog')
+    const imagem = detalhe.querySelector('img')
+    Object.defineProperty(imagem, 'naturalWidth', { configurable: true, value: 1200 })
+    Object.defineProperty(imagem, 'naturalHeight', { configurable: true, value: 600 })
+    fireEvent.load(imagem)
+
+    expect(detalhe.querySelector('.biblioteca-detalhe-imagem')).toHaveStyle({
+      aspectRatio: '1200 / 600',
+    })
+  })
+
   it('tenta PNG e formatos JPEG quando não existe WebP, e só então mostra o estado vazio', async () => {
     render(<Biblioteca />)
     const cartao = await screen.findByRole('button', { name: /Humana/ })
@@ -75,16 +89,4 @@ describe('Biblioteca com ilustrações no detalhe', () => {
     expect(await screen.findByText('Ilustração não cadastrada')).toBeInTheDocument()
   })
 
-  it('também tenta extensões alternativas na rota de compêndio de teste', async () => {
-    render(<CompendioTeste />)
-    const imagem = await waitFor(() => {
-      const resultado = document.querySelector('.v2-ilustracao img')
-      expect(resultado).toBeInTheDocument()
-      return resultado
-    })
-
-    expect(imagem).toHaveAttribute('src', '/assets/compendio/itens/adaga-pequena.webp')
-    fireEvent.error(imagem)
-    await waitFor(() => expect(imagem).toHaveAttribute('src', '/assets/compendio/itens/adaga-pequena.png'))
-  })
 })

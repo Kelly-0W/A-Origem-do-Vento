@@ -877,7 +877,7 @@ export default function BibliotecaDetalhe({ colecao, id, item, onFechar }) {
         <div className="biblioteca-detalhe-conteudo">
           <span className="biblioteca-detalhe-tipo">{nomeColecao}</span>
           <h2 id="biblioteca-detalhe-titulo">{item.nome}</h2>
-          <ImagemDetalhe colecao={colecao} id={id} nome={item.nome} />
+          <ImagemDetalhe key={`${colecao}:${id}`} colecao={colecao} id={id} nome={item.nome} />
 
           {Renderizador ? <Renderizador item={item} /> : <p>Sem detalhe disponível para esta coleção.</p>}
         </div>
@@ -890,6 +890,7 @@ export default function BibliotecaDetalhe({ colecao, id, item, onFechar }) {
 function ImagemDetalhe({ colecao, id, nome }) {
   const [indiceExtensao, setIndiceExtensao] = useState(0)
   const [semImagem, setSemImagem] = useState(false)
+  const [proporcaoImagem, setProporcaoImagem] = useState(null)
 
   function aoFalharCarregamento() {
     if (indiceExtensao < EXTENSOES_IMAGEM.length - 1) {
@@ -900,11 +901,20 @@ function ImagemDetalhe({ colecao, id, nome }) {
   }
 
   return (
-    <div className="biblioteca-detalhe-imagem">
+    <div
+      className="biblioteca-detalhe-imagem"
+      style={proporcaoImagem ? { aspectRatio: proporcaoImagem, minHeight: 0 } : undefined}
+    >
       {!semImagem ? (
         <img
           src={`/assets/compendio/${colecao}/${id}.${EXTENSOES_IMAGEM[indiceExtensao]}`}
           alt={`Ilustração de ${nome}`}
+          onLoad={(evento) => {
+            const { naturalWidth, naturalHeight } = evento.currentTarget
+            if (naturalWidth > 0 && naturalHeight > 0) {
+              setProporcaoImagem(`${naturalWidth} / ${naturalHeight}`)
+            }
+          }}
           onError={aoFalharCarregamento}
         />
       ) : (

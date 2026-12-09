@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
-  LayoutGrid, Users, BookOpen, Swords, Library, FlaskConical, Settings, Compass, LogOut, X, Sparkles,
+  LayoutGrid, Users, BookOpen, Swords, Library, FlaskConical, Settings, Compass, LogOut, X,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 
@@ -66,15 +66,6 @@ export default function Sidebar({ aberto, onFechar }) {
                 <span>{label}</span>
               </NavLink>
             ))}
-            <a
-              href="/teste-v2"
-              target="_blank"
-              rel="noreferrer"
-              className="app-nav-link app-nav-teste"
-              title="Abre a versão de teste em uma nova aba"
-            >
-              <Sparkles size={17} strokeWidth={1.7} /> <span>Versão de teste</span>
-            </a>
           </nav>
         </div>
 
