@@ -22,6 +22,22 @@ ATRIBUTOS = {
     "sab": ("sab", "Sabedoria"),
     "car": ("car", "Carisma"),
 }
+LADOS_DADOS_LIVRES = {4, 6, 8, 10, 12, 20, 100}
+
+
+def _validar_rolagem_livre(lados, quantidade, modificador):
+    if type(lados) is not int or lados not in LADOS_DADOS_LIVRES:
+        return None
+    if type(quantidade) is not int or not 1 <= quantidade <= 20:
+        return None
+    if type(modificador) is not int or not -1000 <= modificador <= 1000:
+        return None
+    return {
+        "lados": lados,
+        "quantidade": quantidade,
+        "modificador": modificador,
+        "formula": f"{quantidade}d{lados}",
+    }
 
 
 def _normalizar(texto):
@@ -262,7 +278,7 @@ class handler(BaseHTTPRequestHandler):
                 self._responder(200, {"sucesso": True, "rolagem_id": rolagem_id})
                 return
 
-            if acao not in {"rolar", "rolar_poder"}:
+            if acao not in {"rolar", "rolar_poder", "rolar_livre"}:
                 self._responder(400, {"sucesso": False, "erros": ["Ação inválida."]})
                 return
 
@@ -277,6 +293,63 @@ class handler(BaseHTTPRequestHandler):
                 return
             if campanha_id not in (personagem.get("campanhas_ids") or []):
                 self._responder(403, {"sucesso": False, "erros": ["Este personagem não participa da campanha selecionada."]})
+                return
+
+            if acao == "rolar_livre":
+                parametros = _validar_rolagem_livre(
+                    corpo.get("lados"),
+                    corpo.get("quantidade"),
+                    corpo.get("modificador"),
+                )
+                if parametros is None:
+                    self._responder(400, {
+                        "sucesso": False,
+                        "erros": ["Escolha um dado válido, quantidade de 1 a 20 e modificador entre -1000 e 1000."],
+                    })
+                    return
+
+                if chave_idempotencia:
+                    existentes = list(rolagens.where("chave_idempotencia", "==", chave_idempotencia).limit(1).stream())
+                    if existentes:
+                        dados = existentes[0].to_dict()
+                        self._responder(200, {"sucesso": True, "duplicada": True, "rolagem": {"id": existentes[0].id, **dados}})
+                        return
+
+                valores_dados = [
+                    secrets.randbelow(parametros["lados"]) + 1
+                    for _ in range(parametros["quantidade"])
+                ]
+                natural = sum(valores_dados)
+                modificador = parametros["modificador"]
+                resultado = natural + modificador
+                escolhas = personagem.get("escolhas") or {}
+                nome_personagem = escolhas.get("nome_personagem") or "Personagem sem nome"
+                usuario = db.collection("usuarios").document(uid).get()
+                nome_jogador = usuario.to_dict().get("nome") if usuario.exists else None
+                dados = {
+                    "campanha_id": campanha_id,
+                    "personagem_id": personagem_id,
+                    "personagem_nome": nome_personagem,
+                    "jogador_uid": uid,
+                    "jogador_nome": nome_jogador,
+                    "tipo_registro": "livre",
+                    "pericia_nome": "Rolagem livre",
+                    "dado": parametros["formula"],
+                    "formula": parametros["formula"],
+                    "valores_dados": valores_dados,
+                    "natural": natural,
+                    "modificador": modificador,
+                    "resultado": resultado,
+                    "chave_idempotencia": chave_idempotencia,
+                    "created_at": firestore.SERVER_TIMESTAMP,
+                }
+                referencia = rolagens.document()
+                referencia.set(dados)
+                criado = referencia.get().to_dict()
+                criado["id"] = referencia.id
+                criado["minimo_visual"] = parametros["quantidade"]
+                criado["maximo_visual"] = parametros["quantidade"] * parametros["lados"]
+                self._responder(200, {"sucesso": True, "rolagem": criado})
                 return
 
             catalogo = carregar_catalogo()

@@ -96,6 +96,9 @@ export default function FichaVisual({
   const [erroPericia, setErroPericia] = useState(null)
   const [recursoProcessando, setRecursoProcessando] = useState(null)
   const [erroRecurso, setErroRecurso] = useState(null)
+  const [dadosLadosLivres, setDadosLadosLivres] = useState('20')
+  const [quantidadeDadosLivres, setQuantidadeDadosLivres] = useState('1')
+  const [modificadorLivre, setModificadorLivre] = useState('0')
   const [campanhaRolagemSelecionada, setCampanhaRolagemSelecionada] = useState(campanhasIds[0] || null)
   const campanhaRolagemId = campanhasIds.includes(campanhaRolagemSelecionada)
     ? campanhaRolagemSelecionada
@@ -195,6 +198,54 @@ export default function FichaVisual({
         campanhaId: campanhaRolagemId,
         personagemId,
         periciaId,
+        chaveIdempotencia,
+      })
+      if (!ok || !dados?.sucesso) {
+        setErroRolagem(dados?.erros?.[0] || 'Não foi possível realizar a rolagem.')
+        return
+      }
+      setRolagemAnimando(true)
+      setRolagemVisual(dados.rolagem)
+    } catch {
+      setErroRolagem('Falha de conexão. Tente rolar novamente.')
+    } finally {
+      setRolagemProcessando(false)
+    }
+  }
+
+  async function rolarLivre(evento) {
+    evento.preventDefault()
+    if (rolagemProcessando || rolagemAnimando || !campanhaRolagemId || !personagemId) return
+
+    const lados = Number(dadosLadosLivres)
+    const quantidade = Number(quantidadeDadosLivres)
+    const modificador = Number(modificadorLivre)
+    if (
+      !Number.isInteger(lados) ||
+      !Number.isInteger(quantidade) ||
+      !Number.isInteger(modificador) ||
+      quantidade < 1 ||
+      quantidade > 20 ||
+      modificador < -1000 ||
+      modificador > 1000
+    ) {
+      setErroRolagem('Confira a quantidade de dados e o modificador informado.')
+      return
+    }
+
+    setRolagemProcessando(true)
+    setErroRolagem(null)
+    setRolagemVisual(null)
+    setRolagemAnimando(false)
+    const chaveIdempotencia = globalThis.crypto?.randomUUID?.()
+      || `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    try {
+      const { ok, dados } = await api.rolarLivre({
+        campanhaId: campanhaRolagemId,
+        personagemId,
+        lados,
+        quantidade,
+        modificador,
         chaveIdempotencia,
       })
       if (!ok || !dados?.sucesso) {
@@ -579,7 +630,11 @@ export default function FichaVisual({
                 <>
                   <span className="text-mist">Rolagem final:</span>{' '}
                   <span className="text-gold font-display font-bold text-xl">{rolagemVisual.resultado}</span>
-                  <span className="text-mist text-xs ml-2">D20 {rolagemVisual.natural} + {rolagemVisual.modificador}</span>
+                  <span className="text-mist text-xs ml-2">
+                    {rolagemVisual.tipo_registro === 'livre'
+                      ? `${rolagemVisual.formula} ${rolagemVisual.natural}${rolagemVisual.modificador > 0 ? ` + ${rolagemVisual.modificador}` : rolagemVisual.modificador < 0 ? ` - ${Math.abs(rolagemVisual.modificador)}` : ''}`
+                      : `D20 ${rolagemVisual.natural} + ${rolagemVisual.modificador}`}
+                  </span>
                 </>
               )}
             </div>
@@ -701,6 +756,69 @@ export default function FichaVisual({
             )
           })}
         </div>
+        {interativo && (
+          <form
+            onSubmit={rolarLivre}
+            className="mt-5 rounded border border-panel-border bg-void/20 p-4"
+          >
+            <h3 className="text-sm font-display text-white mb-3">Rolagem livre</h3>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-mist">
+                Tipo de dado
+                <select
+                  value={dadosLadosLivres}
+                  onChange={(evento) => setDadosLadosLivres(evento.target.value)}
+                  disabled={rolagemProcessando || rolagemAnimando}
+                  className="campo-input text-sm py-1.5"
+                >
+                  {[4, 6, 8, 10, 12, 20, 100].map((lados) => (
+                    <option key={lados} value={lados} className="bg-void text-white">D{lados}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-mist">
+                Quantidade
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  step="1"
+                  required
+                  value={quantidadeDadosLivres}
+                  onChange={(evento) => setQuantidadeDadosLivres(evento.target.value)}
+                  disabled={rolagemProcessando || rolagemAnimando}
+                  className="campo-input w-24 text-sm py-1.5"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-mist">
+                Bônus / penalidade
+                <input
+                  type="number"
+                  min="-1000"
+                  max="1000"
+                  step="1"
+                  required
+                  value={modificadorLivre}
+                  onChange={(evento) => setModificadorLivre(evento.target.value)}
+                  disabled={rolagemProcessando || rolagemAnimando}
+                  className="campo-input w-32 text-sm py-1.5"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={rolagemProcessando || rolagemAnimando || !campanhaRolagemId}
+                className="inline-flex items-center gap-2 rounded border border-gold/40 px-3 py-2 text-sm text-gold hover:border-gold hover:bg-gold/10 disabled:opacity-40"
+              >
+                <Dices size={16} />
+                {rolagemProcessando || rolagemAnimando ? 'Rolando...' : 'Rolar'}
+              </button>
+            </div>
+            <p className="mt-2 text-[11px] text-mist">
+              Selecione de 1 a 20 dados e um modificador entre -1000 e +1000.
+              {!campanhaRolagemId && ' Vincule o personagem a uma campanha para registrar a rolagem.'}
+            </p>
+          </form>
+        )}
       </div>
 
       {deusSagracantico && <JornadaSagracantico deus={deusSagracantico} grauAscensao={grau_ascensao} />}

@@ -70,7 +70,7 @@ export default function HistoricoRolagens({ campanhaId, ehMestre, usuario, catal
               <RolagemDado
                 compacto
                 resultado={{ natural: r.natural }}
-                formula={r.tipo_registro === 'poder' ? r.formula : 'D20'}
+                formula={['poder', 'livre'].includes(r.tipo_registro) ? r.formula : 'D20'}
                 animar={false}
               />
               <div className="min-w-0 flex-1">
@@ -81,6 +81,11 @@ export default function HistoricoRolagens({ campanhaId, ehMestre, usuario, catal
                 {r.tipo_registro === 'poder' ? (
                   <div className="text-xs text-mist mt-0.5">
                     {r.tipo_efeito === 'cura' ? 'Cura' : 'Dano'} · {r.formula} · Dados {r.valores_dados.join(' + ')} = {r.natural}
+                    {r.modificador !== 0 && ` · Modificador ${r.modificador > 0 ? '+' : ''}${r.modificador}`}
+                  </div>
+                ) : r.tipo_registro === 'livre' ? (
+                  <div className="text-xs text-mist mt-0.5">
+                    Rolagem livre · {r.formula} · Dados {r.valores_dados.join(' + ')} = {r.natural}
                     {r.modificador !== 0 && ` · Modificador ${r.modificador > 0 ? '+' : ''}${r.modificador}`}
                   </div>
                 ) : (

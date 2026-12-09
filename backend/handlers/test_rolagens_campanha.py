@@ -1,6 +1,6 @@
 import unittest
 
-from backend.handlers.rolagens_campanha import _opcoes_rolagem_poder
+from backend.handlers.rolagens_campanha import _opcoes_rolagem_poder, _validar_rolagem_livre
 
 
 class OpcoesRolagemPoderTest(unittest.TestCase):
@@ -32,6 +32,20 @@ class OpcoesRolagemPoderTest(unittest.TestCase):
             [(opcao["id"], opcao["tipo"]) for opcao in opcoes],
             [("descricao_0", "dano"), ("descricao_1", "cura")],
         )
+
+
+class ValidarRolagemLivreTest(unittest.TestCase):
+    def test_aceita_parametros_validos_e_formata_formula(self):
+        self.assertEqual(
+            _validar_rolagem_livre(8, 3, -2),
+            {"lados": 8, "quantidade": 3, "modificador": -2, "formula": "3d8"},
+        )
+
+    def test_rejeita_tipo_nao_permitido_e_limites_invalidos(self):
+        self.assertIsNone(_validar_rolagem_livre(7, 1, 0))
+        self.assertIsNone(_validar_rolagem_livre(20, 21, 0))
+        self.assertIsNone(_validar_rolagem_livre(20, True, 0))
+        self.assertIsNone(_validar_rolagem_livre(20, 1, 1001))
 
 
 if __name__ == "__main__":
