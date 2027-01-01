@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Dices } from 'lucide-react'
 import { api } from '../lib/api.js'
 import { extrairOpcoesRolagemPoder } from '../lib/formulasPoder.js'
+import { resolverFormulaDados } from '../lib/dadosCombate.js'
 import RolagemDado from './RolagemDado.jsx'
 
 function novaChaveIdempotencia() {
@@ -40,21 +41,33 @@ export default function PoderDetalhe({
     setRolagemAnimando(false)
     const chaveIdempotencia = novaChaveIdempotencia()
     try {
-      const { ok, dados } = await api.rolarPoder({
-        campanhaId: contextoRolagem.campanhaId,
-        personagemId: contextoRolagem.personagemId,
-        poderId: contextoRolagem.poderId,
-        componenteId: opcao.id,
-        chaveIdempotencia,
-      })
+      let resposta
+      if (contextoRolagem.livre) {
+        const dadosFormula = resolverFormulaDados(opcao.formula, contextoRolagem.calculado, catalogoPericias)
+        if (!dadosFormula) throw new Error('Fórmula indisponível para rolagem.')
+        resposta = await api.rolarLivre({
+          campanhaId: contextoRolagem.campanhaId, personagemId: contextoRolagem.personagemId,
+          ...dadosFormula, chaveIdempotencia,
+        })
+        if (resposta.dados?.rolagem) resposta.dados.rolagem.tipo_efeito = opcao.tipo
+      } else {
+        resposta = await api.rolarPoder({
+          campanhaId: contextoRolagem.campanhaId,
+          personagemId: contextoRolagem.personagemId,
+          poderId: contextoRolagem.poderId,
+          componenteId: opcao.id,
+          chaveIdempotencia,
+        })
+      }
+      const { ok, dados } = resposta
       if (!ok || !dados?.sucesso) {
         setErroRolagem(dados?.erros?.[0] || 'Não foi possível rolar esta fórmula.')
         return
       }
       setRolagemAnimando(true)
       setRolagem(dados.rolagem)
-    } catch {
-      setErroRolagem('Falha de conexão. Tente rolar novamente.')
+    } catch (err) {
+      setErroRolagem(err.message || 'Falha de conexão. Tente rolar novamente.')
     } finally {
       setProcessando(false)
     }

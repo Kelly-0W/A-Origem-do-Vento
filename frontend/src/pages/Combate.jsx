@@ -6,6 +6,10 @@ import { db } from '../lib/firebase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { api } from '../lib/api.js'
 import ModalBase from '../components/ModalBase.jsx'
+import PainelJogadorCombate from '../components/PainelJogadorCombate.jsx'
+import PainelAcoesCriatura from '../components/PainelAcoesCriatura.jsx'
+import ModalNovoNpcCombate from '../components/ModalNovoNpcCombate.jsx'
+import { useCombateAoVivo, usePublicarRecursosDoMestre } from '../hooks/useCombateAoVivo.js'
 import {
   participanteDePersonagem, participanteDeMonstro, efeitoAplicado,
   resolverInicioDeTurno, aplicarTickEfeito, EFEITOS_COM_TICK, tentarResistirEfeito,
@@ -347,7 +351,7 @@ function ChipEfeito({ efeito, onRemover, onTentarResistir }) {
   )
 }
 
-function CardParticipante({ participante, onRemover, onAjustar, onAbrirEfeito, onRemoverEfeito, onTentarResistirEfeito }) {
+export function CardParticipante({ participante, onRemover, onAjustar, onAbrirEfeito, onRemoverEfeito, onTentarResistirEfeito }) {
   return (
     <div className="card-fantasy p-4 relative">
       <button
@@ -737,50 +741,71 @@ function SecaoTurno({ encontro, catalogoEfeitos, onAvancar, onConfirmarTick }) {
   )
 }
 
+function AcoesTurnoMestre({ encontro, uid }) {
+  const idAtual = encontro.turno_index == null ? null : encontro.ordem?.[encontro.turno_index]
+  const participante = encontro.participantes.find((p) => p.id === idAtual)
+  if (!participante) return null
+  if (participante.tipo !== 'monstro' && participante.tipo !== 'npc' &&
+    !(participante.tipo === 'personagem' && participante.dono_uid === uid)) return null
+  return <AcoesParticipanteMestre key={participante.id} encontro={encontro} participante={participante} uid={uid} />
+}
+
+function AcoesParticipanteMestre({ encontro, participante, uid }) {
+  const [aberto, setAberto] = useState(true)
+  return <section className="mt-5">
+    <button type="button" className="btn-secondary text-xs" aria-expanded={aberto}
+      onClick={() => setAberto((valor) => !valor)}>
+      {aberto ? '▾' : '▸'} Ações rápidas · {participante.nome}
+    </button>
+    {aberto && <ConteudoAcoesParticipanteMestre encontro={encontro} participante={participante} uid={uid} />}
+  </section>
+}
+
+function ConteudoAcoesParticipanteMestre({ encontro, participante, uid }) {
+  if (participante.tipo === 'monstro' || participante.tipo === 'npc') {
+    return <PainelAcoesCriatura key={participante.id} encontroId={encontro.id} participante={participante} />
+  }
+  if (participante.tipo === 'personagem' && participante.dono_uid === uid) {
+    return <div className="mt-5">
+      <div className="text-xs uppercase tracking-widest text-gold mb-2">Ações rápidas do mestre jogador</div>
+      <PainelJogadorCombate key={participante.id} encontro={encontro} uid={uid}
+        participanteId={participante.id} somenteAcoes />
+    </div>
+  }
+  return null
+}
+
 export default function Combate() {
   const { usuario, carregando: carregandoAuth } = useAuth()
-  const [campanhas, setCampanhas] = useState([])
-  const [encontros, setEncontros] = useState([])
+  const { campanhas, encontros, setEncontros, carregando, erro } = useCombateAoVivo(usuario?.uid)
   const [encontroSelecionadoId, setEncontroSelecionadoId] = useState(null)
-  const [carregando, setCarregando] = useState(true)
-  const [erro, setErro] = useState(null)
   const [modalAberto, setModalAberto] = useState(null)
   const [participanteAlvoId, setParticipanteAlvoId] = useState(null)
   const [catalogoEfeitos, setCatalogoEfeitos] = useState({})
+  const [erroAcao, setErroAcao] = useState(null)
 
   useEffect(() => {
     if (carregandoAuth || !usuario) return
+    let ativo = true
+    api.buscarBiblioteca('efeitos').then((resposta) => {
+      if (ativo) setCatalogoEfeitos(resposta.dados?.itens?.efeitos || {})
+    }).catch((err) => console.error('Não foi possível carregar os efeitos.', err))
+    return () => { ativo = false }
+  }, [usuario?.uid, carregandoAuth])
 
-    async function carregar() {
-      setCarregando(true)
-      setErro(null)
-      try {
-        const [campanhasSnap, encontrosSnap, respEfeitos] = await Promise.all([
-          getDocs(query(collection(db, 'campanhas'), where('mestre_id', '==', usuario.uid))),
-          getDocs(query(collection(db, 'encontros'), where('mestre_id', '==', usuario.uid))),
-          api.buscarBiblioteca('efeitos'),
-        ])
-        setCampanhas(campanhasSnap.docs.map((d) => ({ id: d.id, ...d.data() })))
-        setEncontros(encontrosSnap.docs.map((d) => ({ id: d.id, ordem: [], ...d.data() })))
-        setCatalogoEfeitos(respEfeitos.dados?.itens?.efeitos || {})
-      } catch (err) {
-        console.error(err)
-        setErro('Não foi possível carregar seus encontros agora.')
-      } finally {
-        setCarregando(false)
-      }
-    }
-    carregar()
-  }, [usuario, carregandoAuth])
-
-  const encontroSelecionado = encontros.find((e) => e.id === encontroSelecionadoId) || null
+  const encontrosVisiveis = encontros.filter((e) =>
+    e.mestre_id === usuario?.uid || e.status === 'em_andamento' || e.status === 'encerrado'
+  )
+  const encontroSelecionado = encontrosVisiveis.find((e) => e.id === encontroSelecionadoId) || null
+  usePublicarRecursosDoMestre(encontroSelecionado, usuario?.uid)
+  const campanhasDoMestre = campanhas.filter((c) => c.mestre_id === usuario?.uid)
 
   function atualizarEncontroLocal(id, alteracoes) {
     setEncontros((prev) => prev.map((e) => (e.id === id ? { ...e, ...alteracoes } : e)))
   }
 
   function aoCriarEncontro(novo) {
-    setEncontros((prev) => [novo, ...prev])
+    setEncontros((prev) => [novo, ...prev.filter((e) => e.id !== novo.id)])
     setEncontroSelecionadoId(novo.id)
     setModalAberto(null)
   }
@@ -792,6 +817,21 @@ export default function Combate() {
     if (max != null) novo = Math.min(max, novo)
     if (novo === participante[campo]) return
 
+    if (participante.tipo === 'personagem' && participante.ref_id) {
+      setErroAcao(null)
+      try {
+        const { dados } = await api.ajustarRecursoPersonagemComoMestre(participante.ref_id, usuario.uid, campo, novo)
+        if (!dados?.sucesso) throw new Error('Não foi possível atualizar a ficha.')
+        const participantes = encontroSelecionado.participantes.map((p) =>
+          p.id === participante.id ? { ...p, [campo]: novo } : p
+        )
+        atualizarEncontroLocal(encontroSelecionado.id, { participantes })
+      } catch (err) {
+        setErroAcao(err.message || 'Não foi possível atualizar a ficha.')
+      }
+      return
+    }
+
     const participantes = encontroSelecionado.participantes.map((p) =>
       p.id === participante.id ? { ...p, [campo]: novo } : p
     )
@@ -799,14 +839,8 @@ export default function Combate() {
 
     try {
       await updateDoc(doc(db, 'encontros', encontroSelecionado.id), { participantes, atualizado_em: serverTimestamp() })
-      if (participante.tipo === 'personagem' && participante.ref_id) {
-        const { dados } = await api.ajustarRecursoPersonagemComoMestre(participante.ref_id, usuario.uid, campo, novo)
-        if (!dados?.sucesso) {
-          console.error('Falha ao sincronizar com a ficha do personagem:', dados?.erros)
-        }
-      }
     } catch (err) {
-      console.error(err)
+      setErroAcao('Não foi possível atualizar o encontro.')
     }
   }
 
@@ -942,6 +976,27 @@ export default function Combate() {
     }
   }
 
+  if ((!carregando && !campanhasDoMestre.length) ||
+      (encontroSelecionado && encontroSelecionado.mestre_id !== usuario?.uid)) {
+    return <div className="pt-2 space-y-5">
+      <div>
+        <h1 className="text-3xl mb-1">Combate</h1>
+        <p className="text-mist">Acompanhe o encontro e use as ações do seu personagem.</p>
+      </div>
+      {erro && <p role="alert" className="text-blood-bright">{erro}</p>}
+      <label className="flex flex-col gap-2">
+        <span className="text-sm text-mist">Encontro</span>
+        <select className="campo-input" value={encontroSelecionadoId || ''} onChange={(e) => setEncontroSelecionadoId(e.target.value)}>
+          <option value="">Selecione um encontro</option>
+          {encontrosVisiveis.map((e) => <option key={e.id} value={e.id}>{e.nome} · {e.campanha_nome}</option>)}
+        </select>
+      </label>
+      {encontroSelecionado
+        ? <PainelJogadorCombate key={encontroSelecionado.id} encontro={encontroSelecionado} uid={usuario?.uid} />
+        : <p className="text-mist">{encontrosVisiveis.length ? 'Selecione um encontro para acompanhar.' : 'Nenhum encontro disponível.'}</p>}
+    </div>
+  }
+
   return (
     <div className="pt-2">
       <div className="flex items-center justify-between mb-8">
@@ -949,7 +1004,7 @@ export default function Combate() {
           <h1 className="text-3xl mb-1">Combate</h1>
           <p className="text-mist">Rastreie iniciativas, turnos e a fúria da batalha.</p>
         </div>
-        <button className="btn-primary" onClick={() => setModalAberto('novo_encontro')}>⚔ Novo Encontro</button>
+        {campanhasDoMestre.length > 0 && <button className="btn-primary" onClick={() => setModalAberto('novo_encontro')}>⚔ Novo Encontro</button>}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5">
@@ -959,11 +1014,11 @@ export default function Combate() {
             <p className="text-sm text-mist">Carregando...</p>
           ) : erro ? (
             <p className="text-sm text-blood-bright">{erro}</p>
-          ) : encontros.length === 0 ? (
+          ) : encontrosVisiveis.length === 0 ? (
             <p className="text-sm text-mist">Nenhum encontro criado.</p>
           ) : (
             <div className="flex flex-col gap-2">
-              {encontros.map((e) => (
+              {encontrosVisiveis.map((e) => (
                 <button
                   key={e.id}
                   onClick={() => setEncontroSelecionadoId(e.id)}
@@ -984,6 +1039,7 @@ export default function Combate() {
           </div>
         ) : (
           <div className="card-fantasy p-5">
+            {erroAcao && <p role="alert" className="text-blood-bright mb-3">{erroAcao}</p>}
             <div className="flex items-center justify-between mb-2">
               <div>
                 <h2 className="text-xl">{encontroSelecionado.nome}</h2>
@@ -1000,9 +1056,7 @@ export default function Combate() {
             <div className="flex flex-wrap gap-3 my-5">
               <button className="btn-secondary" onClick={() => setModalAberto('adicionar_personagens')}>+ Personagens</button>
               <button className="btn-secondary" onClick={() => setModalAberto('adicionar_monstro')}>+ Monstro do Bestiário</button>
-              <button className="btn-secondary opacity-50 cursor-not-allowed" disabled title="Depende da aba de NPC / Homebrew, ainda não implementada">
-                + NPC (em breve)
-              </button>
+              <button className="btn-secondary" onClick={() => setModalAberto('novo_npc')}>+ NPC</button>
             </div>
 
             {encontroSelecionado.participantes.length === 0 ? (
@@ -1027,6 +1081,7 @@ export default function Combate() {
               encontro={encontroSelecionado}
               onAtualizado={(participantes, ordem) => atualizarEncontroLocal(encontroSelecionado.id, { participantes, ordem, status: 'em_andamento', turno_index: null, rodada_atual: 1 })}
             />
+            <AcoesTurnoMestre encontro={encontroSelecionado} uid={usuario.uid} />
             <SecaoTurno
               encontro={encontroSelecionado}
               catalogoEfeitos={catalogoEfeitos}
@@ -1038,7 +1093,10 @@ export default function Combate() {
       </div>
 
       {modalAberto === 'novo_encontro' && (
-        <ModalNovoEncontro campanhas={campanhas} onFechar={() => setModalAberto(null)} onCriado={aoCriarEncontro} />
+        <ModalNovoEncontro campanhas={campanhasDoMestre} onFechar={() => setModalAberto(null)} onCriado={aoCriarEncontro} />
+      )}
+      {modalAberto === 'novo_npc' && encontroSelecionado && (
+        <ModalNovoNpcCombate encontroId={encontroSelecionado.id} onFechar={() => setModalAberto(null)} />
       )}
       {modalAberto === 'adicionar_personagens' && encontroSelecionado && (
         <ModalAdicionarPersonagens

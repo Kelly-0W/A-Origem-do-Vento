@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
-import { doc, getDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, getDoc, onSnapshot, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '../lib/firebase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { api } from '../lib/api.js'
@@ -197,6 +197,13 @@ export default function PersonagemDetalhe() {
     }
     if (usuario) carregar()
   }, [id, usuario])
+
+  useEffect(() => {
+    if (!usuario?.uid || personagem?.dono_uid !== usuario.uid) return
+    return onSnapshot(doc(db, 'personagens', id), (snap) => {
+      if (snap.exists()) setPersonagem({ id: snap.id, ...snap.data() })
+    }, (err) => console.error('Não foi possível acompanhar a ficha.', err))
+  }, [id, usuario?.uid, personagem?.dono_uid])
 
   async function selecionarImagem(evento) {
     const arquivo = evento.target.files?.[0]

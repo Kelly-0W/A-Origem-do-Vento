@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { alterarRecursoPersonagem } from '../lib/recursosCombate.js'
 import { db } from '../lib/firebase.js'
 import { ATRIBUTOS, NOMES_ATRIBUTOS, ABREV_ATRIBUTOS } from '../lib/constantes.js'
 import { nomePericia, formatarRotulo } from '../lib/formato.js'
@@ -309,11 +310,16 @@ export default function FichaVisual({
     setRecursoProcessando(campo)
     setErroRecurso(null)
     try {
-      await updateDoc(doc(db, 'personagens', personagemId), {
-        [campo]: novo,
-        atualizado_em: serverTimestamp(),
-      })
-      onAtualizarRecurso?.(campo, novo)
+      let valorSalvo = novo
+      if (['vida_atual', 'sanidade_atual', 'arche_atual'].includes(campo)) {
+        valorSalvo = await alterarRecursoPersonagem(personagemId, campo, delta)
+      } else {
+        await updateDoc(doc(db, 'personagens', personagemId), {
+          [campo]: novo,
+          atualizado_em: serverTimestamp(),
+        })
+      }
+      onAtualizarRecurso?.(campo, valorSalvo)
     } catch (err) {
       console.error(err)
       setErroRecurso('Não foi possível atualizar esse valor agora.')
