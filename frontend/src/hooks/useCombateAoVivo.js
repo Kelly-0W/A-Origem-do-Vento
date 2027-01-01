@@ -57,8 +57,9 @@ export function useCombateAoVivo(uid) {
   // A consulta original do mestre usava mestre_id. Ela também encontra
   // encontros antigos que não têm campanha_id preenchido.
   const ids = JSON.stringify(campanhas.filter((c) => c.mestre_id !== uid).map((c) => c.id).sort())
+  const consultarMestre = campanhas.some((c) => c.mestre_id === uid) || campanhas.length === 0
   useEffect(() => {
-    if (!uid) return
+    if (!uid || carregando) return
     const campanhaIds = JSON.parse(ids)
     const partes = new Map()
     const falhas = new Set()
@@ -78,11 +79,11 @@ export function useCombateAoVivo(uid) {
       },
     )
     const cancelar = [
-      observar('mestre', where('mestre_id', '==', uid)),
+      ...(consultarMestre ? [observar('mestre', where('mestre_id', '==', uid))] : []),
       ...campanhaIds.map((id) => observar(id, where('campanha_id', '==', id))),
     ]
     return () => cancelar.forEach((fn) => fn())
-  }, [uid, ids])
+  }, [uid, ids, consultarMestre, carregando])
 
   return { campanhas, encontros, setEncontros, carregando, erro: erroCampanhas || erroEncontros }
 }

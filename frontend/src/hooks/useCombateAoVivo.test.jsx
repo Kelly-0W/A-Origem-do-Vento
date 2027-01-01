@@ -41,7 +41,7 @@ describe('leitura de encontros', () => {
     const { result } = renderHook(() => useCombateAoVivo('m1'))
     const campanhas = mocks.listeners.filter((l) => l.colecao === 'campanhas')
     act(() => {
-      campanhas[0].sucesso(snapshot([]))
+      campanhas[0].sucesso(snapshot([['c1', { mestre_id: 'm1' }]]))
       campanhas[1].sucesso(snapshot([['c2', { mestre_id: 'outro' }]]))
     })
     const encontros = mocks.listeners.filter((l) => l.colecao === 'encontros')
@@ -52,4 +52,5 @@ describe('leitura de encontros', () => {
     expect(result.current.encontros).toHaveLength(1)
     expect(result.current.erro).toBeTruthy()
   })
+
 })

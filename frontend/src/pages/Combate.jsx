@@ -800,6 +800,13 @@ export default function Combate() {
   usePublicarRecursosDoMestre(encontroSelecionado, usuario?.uid)
   const campanhasDoMestre = campanhas.filter((c) => c.mestre_id === usuario?.uid)
 
+  useEffect(() => {
+    if (encontroSelecionadoId || carregando) return
+    const ativoDoJogador = encontrosVisiveis.find((e) =>
+      e.status === 'em_andamento' && e.mestre_id !== usuario?.uid)
+    if (ativoDoJogador) setEncontroSelecionadoId(ativoDoJogador.id)
+  }, [encontroSelecionadoId, carregando, encontros, usuario?.uid])
+
   function atualizarEncontroLocal(id, alteracoes) {
     setEncontros((prev) => prev.map((e) => (e.id === id ? { ...e, ...alteracoes } : e)))
   }
@@ -976,28 +983,6 @@ export default function Combate() {
     }
   }
 
-  const temEncontroComoMestre = encontrosVisiveis.some((e) => e.mestre_id === usuario?.uid)
-  if ((!carregando && !campanhasDoMestre.length && !temEncontroComoMestre) ||
-      (encontroSelecionado && encontroSelecionado.mestre_id !== usuario?.uid)) {
-    return <div className="pt-2 space-y-5">
-      <div>
-        <h1 className="text-3xl mb-1">Combate</h1>
-        <p className="text-mist">Acompanhe o encontro e use as ações do seu personagem.</p>
-      </div>
-      {erro && <p role="alert" className="text-blood-bright">{erro}</p>}
-      <label className="flex flex-col gap-2">
-        <span className="text-sm text-mist">Encontro</span>
-        <select className="campo-input" value={encontroSelecionadoId || ''} onChange={(e) => setEncontroSelecionadoId(e.target.value)}>
-          <option value="">Selecione um encontro</option>
-          {encontrosVisiveis.map((e) => <option key={e.id} value={e.id}>{e.nome} · {e.campanha_nome}</option>)}
-        </select>
-      </label>
-      {encontroSelecionado
-        ? <PainelJogadorCombate key={encontroSelecionado.id} encontro={encontroSelecionado} uid={usuario?.uid} />
-        : <p className="text-mist">{encontrosVisiveis.length ? 'Selecione um encontro para acompanhar.' : 'Nenhum encontro disponível.'}</p>}
-    </div>
-  }
-
   return (
     <div className="pt-2">
       <div className="flex items-center justify-between mb-8">
@@ -1037,6 +1022,8 @@ export default function Combate() {
           <div className="card-fantasy p-5 flex items-center justify-center text-mist text-sm min-h-[240px]">
             Selecione ou crie um encontro para começar.
           </div>
+        ) : encontroSelecionado.mestre_id !== usuario?.uid ? (
+          <PainelJogadorCombate key={encontroSelecionado.id} encontro={encontroSelecionado} uid={usuario?.uid} />
         ) : (
           <div className="card-fantasy p-5">
             {erroAcao && <p role="alert" className="text-blood-bright mb-3">{erroAcao}</p>}
