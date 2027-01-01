@@ -976,7 +976,8 @@ export default function Combate() {
     }
   }
 
-  if ((!carregando && !campanhasDoMestre.length) ||
+  const temEncontroComoMestre = encontrosVisiveis.some((e) => e.mestre_id === usuario?.uid)
+  if ((!carregando && !campanhasDoMestre.length && !temEncontroComoMestre) ||
       (encontroSelecionado && encontroSelecionado.mestre_id !== usuario?.uid)) {
     return <div className="pt-2 space-y-5">
       <div>
@@ -1010,12 +1011,11 @@ export default function Combate() {
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5">
         <div className="card-fantasy p-5">
           <div className="text-xs uppercase tracking-widest text-mist mb-3">Encontros</div>
+          {erro && <p role="status" className="text-sm text-blood-bright mb-3">{erro}</p>}
           {carregando ? (
             <p className="text-sm text-mist">Carregando...</p>
-          ) : erro ? (
-            <p className="text-sm text-blood-bright">{erro}</p>
           ) : encontrosVisiveis.length === 0 ? (
-            <p className="text-sm text-mist">Nenhum encontro criado.</p>
+            <p className="text-sm text-mist">{erro ? 'Nenhum encontro carregado até agora.' : 'Nenhum encontro criado.'}</p>
           ) : (
             <div className="flex flex-col gap-2">
               {encontrosVisiveis.map((e) => (

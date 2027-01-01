@@ -24,12 +24,13 @@ export function useCombateAoVivo(uid) {
   const [campanhas, setCampanhas] = useState([])
   const [encontros, setEncontros] = useState([])
   const [carregando, setCarregando] = useState(true)
-  const [erro, setErro] = useState(null)
+  const [erroCampanhas, setErroCampanhas] = useState(null)
+  const [erroEncontros, setErroEncontros] = useState(null)
 
   useEffect(() => {
     if (!uid) return
     setCarregando(true)
-    setErro(null)
+    setErroCampanhas(null)
     setCampanhas([])
     setEncontros([])
     const partes = [new Map(), new Map()]
@@ -47,32 +48,43 @@ export function useCombateAoVivo(uid) {
       atualizar()
     }, () => {
       prontas[i] = true
-      setErro('Não foi possível acompanhar todas as campanhas.')
+      setErroCampanhas('Não foi possível acompanhar todas as campanhas.')
       atualizar()
     }))
     return () => cancelar.forEach((fn) => fn())
   }, [uid])
 
-  const ids = JSON.stringify(campanhas.map((c) => c.id).sort())
+  // A consulta original do mestre usava mestre_id. Ela também encontra
+  // encontros antigos que não têm campanha_id preenchido.
+  const ids = JSON.stringify(campanhas.filter((c) => c.mestre_id !== uid).map((c) => c.id).sort())
   useEffect(() => {
+    if (!uid) return
     const campanhaIds = JSON.parse(ids)
-    if (!campanhaIds.length) {
-      setEncontros([])
-      return
-    }
     const partes = new Map()
-    const cancelar = campanhaIds.map((id) => onSnapshot(
-      query(collection(db, 'encontros'), where('campanha_id', '==', id)),
+    const falhas = new Set()
+    setErroEncontros(null)
+    setEncontros([])
+    const observar = (chave, filtro) => onSnapshot(
+      query(collection(db, 'encontros'), filtro),
       (snap) => {
-        partes.set(id, snap.docs.map((d) => ({ id: d.id, ordem: [], ...d.data() })))
-        setEncontros([...partes.values()].flat())
+        falhas.delete(chave)
+        setErroEncontros(falhas.size ? 'Não foi possível acompanhar parte dos encontros.' : null)
+        partes.set(chave, snap.docs.map((d) => ({ id: d.id, ordem: [], ...d.data() })))
+        setEncontros([...new Map([...partes.values()].flat().map((e) => [e.id, e])).values()])
       },
-      () => setErro('Não foi possível acompanhar os encontros desta campanha.'),
-    ))
+      () => {
+        falhas.add(chave)
+        setErroEncontros('Não foi possível acompanhar parte dos encontros.')
+      },
+    )
+    const cancelar = [
+      observar('mestre', where('mestre_id', '==', uid)),
+      ...campanhaIds.map((id) => observar(id, where('campanha_id', '==', id))),
+    ]
     return () => cancelar.forEach((fn) => fn())
-  }, [ids])
+  }, [uid, ids])
 
-  return { campanhas, encontros, setEncontros, carregando, erro }
+  return { campanhas, encontros, setEncontros, carregando, erro: erroCampanhas || erroEncontros }
 }
 
 // A API existente fornece ao mestre os dados das fichas da campanha.
