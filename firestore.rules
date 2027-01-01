@@ -185,15 +185,19 @@ service cloud.firestore {
     }
 
     // ---- Encontros de combate ----
-    // Cada encontro pertence a UMA campanha e é de uso exclusivo do
-    // mestre_id dela -- diferente de `campanhas`, aqui não existe leitura
-    // aberta pra todo autenticado, porque não há um fluxo de "entrar por
-    // código" equivalente. Guardamos mestre_id direto no próprio documento
-    // (em vez de fazer o cliente cruzar com /campanhas/{id}) porque
-    // Firestore Rules não conseguem fazer join eficiente; isso espelha o
-    // mesmo motivo por trás de `mestre_campanha_personagens.py` no backend.
+    // O mestre pode administrar o encontro. Jogadores da campanha precisam
+    // conseguir lê-lo para acompanhar os combates em tempo real; a leitura
+    // continua restrita aos membros listados em campanhas/jogadores_uids.
+    function jogadorDaCampanhaDoEncontro(campanhaId) {
+      return campanhaId != null
+        && request.auth != null
+        && request.auth.uid in get(/databases/$(database)/documents/campanhas/$(campanhaId)).data.jogadores_uids;
+    }
+
     match /encontros/{encontroId} {
-      allow read, update, delete: if ehDono(resource.data.mestre_id);
+      allow read: if ehDono(resource.data.mestre_id)
+        || jogadorDaCampanhaDoEncontro(resource.data.campanha_id);
+      allow update, delete: if ehDono(resource.data.mestre_id);
       allow create: if ehDono(request.resource.data.mestre_id);
     }
 

@@ -6,7 +6,7 @@ import { db } from '../lib/firebase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { api } from '../lib/api.js'
 import { redimensionarImagem } from '../lib/imagem.js'
-import { baixarFichaCsv } from '../lib/exportarFichaCsv.js'
+import { baixarFichaMarkdown } from '../lib/exportarFichaMarkdown.js'
 import ResumoEscolhas from '../components/ResumoEscolhas.jsx'
 import FichaVisual from '../components/FichaVisual.jsx'
 import PainelAscensao from '../components/PainelAscensao.jsx'
@@ -671,15 +671,15 @@ export default function PersonagemDetalhe() {
         <section className="card-fantasy p-6 max-w-2xl">
           <h2 className="text-xl mb-2">Exportar ficha</h2>
           <p className="text-sm text-mist mb-5">
-            Baixe um CSV que pode ser aberto no Excel ou em outros editores de planilhas. Ele inclui nome, grau,
-            elemento, classe, origem, bônus de perícias, poderes e nomes das habilidades da ficha.
+            Baixe a ficha completa em Markdown (.md), incluindo background, identificação, atributos,
+            perícias, raça, classe, origem, poderes, habilidades e inventário com as funções dos itens.
           </p>
           <button
             type="button"
             className="btn-primary"
-            onClick={() => baixarFichaCsv(personagem, catalogo)}
+            onClick={() => baixarFichaMarkdown(personagem, catalogo)}
           >
-            Baixar ficha CSV
+            Baixar ficha Markdown
           </button>
         </section>
       )}
