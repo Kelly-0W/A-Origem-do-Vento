@@ -777,7 +777,7 @@ function ConteudoAcoesParticipanteMestre({ encontro, participante, uid }) {
 
 export default function Combate() {
   const { usuario, carregando: carregandoAuth } = useAuth()
-  const { campanhas, encontros, setEncontros, carregando, erro } = useCombateAoVivo(usuario?.uid)
+  const { campanhas, encontros, setEncontros, carregando, erro, reconectar } = useCombateAoVivo(usuario?.uid)
   const [encontroSelecionadoId, setEncontroSelecionadoId] = useState(null)
   const [modalAberto, setModalAberto] = useState(null)
   const [participanteAlvoId, setParticipanteAlvoId] = useState(null)
@@ -794,7 +794,9 @@ export default function Combate() {
   }, [usuario?.uid, carregandoAuth])
 
   const encontrosVisiveis = encontros.filter((e) =>
-    e.mestre_id === usuario?.uid || e.status === 'em_andamento' || e.status === 'encerrado'
+    e.mestre_id === usuario?.uid ||
+    (campanhas.some((c) => c.id === e.campanha_id) &&
+      ['preparando', 'em_andamento', 'encerrado'].includes(e.status ?? 'preparando'))
   )
   const encontroSelecionado = encontrosVisiveis.find((e) => e.id === encontroSelecionadoId) || null
   usePublicarRecursosDoMestre(encontroSelecionado, usuario?.uid)
@@ -802,8 +804,9 @@ export default function Combate() {
 
   useEffect(() => {
     if (encontroSelecionadoId || carregando) return
-    const ativoDoJogador = encontrosVisiveis.find((e) =>
-      e.status === 'em_andamento' && e.mestre_id !== usuario?.uid)
+    const encontrosDoJogador = encontrosVisiveis.filter((e) => e.mestre_id !== usuario?.uid)
+    const ativoDoJogador = encontrosDoJogador.find((e) => e.status === 'em_andamento') ||
+      encontrosDoJogador.find((e) => !e.status || e.status === 'preparando')
     if (ativoDoJogador) setEncontroSelecionadoId(ativoDoJogador.id)
   }, [encontroSelecionadoId, carregando, encontros, usuario?.uid])
 
@@ -996,7 +999,10 @@ export default function Combate() {
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5">
         <div className="card-fantasy p-5">
           <div className="text-xs uppercase tracking-widest text-mist mb-3">Encontros</div>
-          {erro && <p role="status" className="text-sm text-blood-bright mb-3">{erro}</p>}
+          {erro && <div className="mb-3">
+            <p role="status" className="text-sm text-blood-bright">{erro}</p>
+            <button className="btn-secondary text-xs mt-2" onClick={reconectar}>Tentar novamente</button>
+          </div>}
           {carregando ? (
             <p className="text-sm text-mist">Carregando...</p>
           ) : encontrosVisiveis.length === 0 ? (

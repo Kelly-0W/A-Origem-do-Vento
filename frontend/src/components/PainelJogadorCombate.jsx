@@ -89,6 +89,9 @@ export default function PainelJogadorCombate({ encontro, uid, participanteId = n
     <section className="card-fantasy p-5">
       <h2 className="text-xl">{somenteAcoes ? 'Ações do personagem' : encontro.nome}</h2>
       <p className="text-sm text-mist">Rodada {encontro.rodada_atual ?? 1}</p>
+      {!somenteAcoes && (!encontro.status || encontro.status === 'preparando') && (
+        <p role="status" className="text-sm text-gold mt-2">Encontro em preparação. Aguardando o início pelo mestre.</p>
+      )}
       {participante && <div className="mt-4 border-t border-panel-border pt-4">
         {proprios.length > 1 && <select className="campo-input mb-3" value={participante.id} onChange={(e) => {
           setEscolhido(e.target.value); setPoder(null); setMensagem(null)

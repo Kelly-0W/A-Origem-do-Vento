@@ -26,6 +26,8 @@ export function useCombateAoVivo(uid) {
   const [carregando, setCarregando] = useState(true)
   const [erroCampanhas, setErroCampanhas] = useState(null)
   const [erroEncontros, setErroEncontros] = useState(null)
+  const [revisao, setRevisao] = useState(0)
+  const reconectar = () => setRevisao((n) => n + 1)
 
   useEffect(() => {
     if (!uid) return
@@ -52,7 +54,7 @@ export function useCombateAoVivo(uid) {
       atualizar()
     }))
     return () => cancelar.forEach((fn) => fn())
-  }, [uid])
+  }, [uid, revisao])
 
   // A consulta original do mestre usava mestre_id. Ela também encontra
   // encontros antigos que não têm campanha_id preenchido.
@@ -62,20 +64,23 @@ export function useCombateAoVivo(uid) {
     if (!uid || carregando) return
     const campanhaIds = JSON.parse(ids)
     const partes = new Map()
-    const falhas = new Set()
+    const falhas = new Map()
+    const mensagemFalhas = () => falhas.size
+      ? `Não foi possível acompanhar parte dos encontros (${[...new Set(falhas.values())].join(', ')}).`
+      : null
     setErroEncontros(null)
     setEncontros([])
     const observar = (chave, filtro) => onSnapshot(
       query(collection(db, 'encontros'), filtro),
       (snap) => {
         falhas.delete(chave)
-        setErroEncontros(falhas.size ? 'Não foi possível acompanhar parte dos encontros.' : null)
+        setErroEncontros(mensagemFalhas())
         partes.set(chave, snap.docs.map((d) => ({ id: d.id, ordem: [], ...d.data() })))
         setEncontros([...new Map([...partes.values()].flat().map((e) => [e.id, e])).values()])
       },
-      () => {
-        falhas.add(chave)
-        setErroEncontros('Não foi possível acompanhar parte dos encontros.')
+      (err) => {
+        falhas.set(chave, err?.code || 'falha de conexão')
+        setErroEncontros(mensagemFalhas())
       },
     )
     const cancelar = [
@@ -83,9 +88,9 @@ export function useCombateAoVivo(uid) {
       ...campanhaIds.map((id) => observar(id, where('campanha_id', '==', id))),
     ]
     return () => cancelar.forEach((fn) => fn())
-  }, [uid, ids, consultarMestre, carregando])
+  }, [uid, ids, consultarMestre, carregando, revisao])
 
-  return { campanhas, encontros, setEncontros, carregando, erro: erroCampanhas || erroEncontros }
+  return { campanhas, encontros, setEncontros, carregando, erro: erroCampanhas || erroEncontros, reconectar }
 }
 
 // A API existente fornece ao mestre os dados das fichas da campanha.
